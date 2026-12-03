@@ -1,0 +1,83 @@
+digraph Model {
+graph [label="InterLink Minho — Arquitetura lógica proposta (4SRS)",labelloc=t,fontsize=25,fontname="Arial",rankdir=LR,compound=true,ranksep=1.35,nodesep=0.32,splines=polyline,concentrate=false,overlap=false,pad=0.4,dpi=140];
+node [shape=box,fontname="Arial",fontsize=10,style="rounded,filled",color="#8594A6",penwidth=1.15,margin="0.10,0.08"];
+edge [color="#93A6BB",penwidth=0.9,arrowhead=none];
+subgraph cluster_P01 {
+label="P01 — Consulta da Oferta";fontname="Arial";fontsize=16;style="rounded,filled";color="#A9C9C3";fillcolor="#EEF3F2";margin=20;
+"UC1.1.i" [label="«interface»\nIOferta\n[UC1.1.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC1.1.c" [label="«control»\nCConsultaOferta\n[UC1.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC1.3.c" [label="«control»\nCCalendarioOferta\n[UC1.3.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC1.4.i" [label="«interface»\nIMapa\n[UC1.4.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC1.4.c" [label="«control»\nCRepresentacaoGeo\n[UC1.4.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+}
+subgraph cluster_P02 {
+label="P02 — Análise de Ligações";fontname="Arial";fontsize=16;style="rounded,filled";color="#A9C9C3";fillcolor="#E8F3EF";margin=20;
+"UC2.1.i" [label="«interface»\nIAnalise\n[UC2.1.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC2.1.c" [label="«control»\nCPesquisaLigacoes\n[UC2.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC2.2.c" [label="«control»\nCConsultaAlternativa\n[UC2.2.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC2.3.c" [label="«control»\nCAvaliacaoTransbordo\n[UC2.3.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC2.4.c" [label="«control»\nCJustificacaoAnalise\n[UC2.4.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+}
+subgraph cluster_P03 {
+label="P03 — Resultados e Relatórios";fontname="Arial";fontsize=16;style="rounded,filled";color="#A9C9C3";fillcolor="#FFF5E6";margin=20;
+"UC2.2.d" [label="«data»\nDResultadosAnalise\n[UC2.2.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+"UC3.1.1.i" [label="«interface»\nIResultados\n[UC3.1.1.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC3.1.1.c" [label="«control»\nCConsultaResultados\n[UC3.1.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC3.2.1.c" [label="«control»\nCIndicadores\n[UC3.2.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC4.2.i" [label="«interface»\nIRelatorios\n[UC4.2.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC4.2.c" [label="«control»\nCGeracaoRelatorios\n[UC4.2.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+}
+subgraph cluster_P04 {
+label="P04 — Administração e Dados";fontname="Arial";fontsize=16;style="rounded,filled";color="#A9C9C3";fillcolor="#F3F5F5";margin=20;
+"UC1.1.d" [label="«data»\nDOfertaGTFS\n[UC1.1.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+"UC2.3.d" [label="«data»\nDGeografia\n[UC2.3.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+"UC5.1.i" [label="«interface»\nIAdministracao\n[UC5.1.i]",fontcolor="#1F7A6E",fillcolor="#FFFFFF"];
+"UC5.1.c" [label="«control»\nCConfiguracaoCriterios\n[UC5.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC5.1.d" [label="«data»\nDCriteriosVersionados\n[UC5.1.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+"UC6.1.c" [label="«control»\nCImportacaoValidacao\n[UC6.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC6.1.d" [label="«data»\nDFeedsVersionados\n[UC6.1.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+"UC6.3.c" [label="«control»\nCConsultaImportacao\n[UC6.3.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC7.1.c" [label="«control»\nCGestaoFontes\n[UC7.1.c]",fontcolor="#1F3A44",fillcolor="#FFFFFF"];
+"UC7.1.d" [label="«data»\nDFontesConfiguradas\n[UC7.1.d]",fontcolor="#D9922B",fillcolor="#FFFFFF"];
+}
+"UC1.1.i" -> "UC1.1.c" [weight=0.4];
+"UC1.1.i" -> "UC1.3.c" [weight=0.4];
+"UC1.4.i" -> "UC1.4.c" [weight=0.4];
+"UC1.1.c" -> "UC1.1.d" [weight=0.4];
+"UC1.3.c" -> "UC1.1.d" [weight=0.4];
+"UC1.4.c" -> "UC2.3.d" [weight=0.4];
+"UC2.1.i" -> "UC2.1.c" [weight=0.4];
+"UC2.1.c" -> "UC1.1.d" [weight=0.4];
+"UC2.1.i" -> "UC2.2.c" [weight=0.4];
+"UC2.2.c" -> "UC2.2.d" [weight=0.4];
+"UC2.1.i" -> "UC2.3.c" [weight=0.4];
+"UC2.3.c" -> "UC2.3.d" [weight=0.4];
+"UC2.3.c" -> "UC1.1.d" [weight=0.4];
+"UC2.3.c" -> "UC5.1.d" [weight=0.4];
+"UC2.1.i" -> "UC2.4.c" [weight=0.4];
+"UC2.4.c" -> "UC2.2.d" [weight=0.4];
+"UC3.1.1.i" -> "UC3.1.1.c" [weight=0.4];
+"UC3.1.1.c" -> "UC2.2.d" [weight=0.4];
+"UC3.1.1.i" -> "UC3.2.1.c" [weight=0.4];
+"UC3.2.1.c" -> "UC2.2.d" [weight=0.4];
+"UC4.2.i" -> "UC4.2.c" [weight=0.4];
+"UC4.2.c" -> "UC2.2.d" [weight=0.4];
+"UC5.1.i" -> "UC5.1.c" [weight=0.4];
+"UC5.1.c" -> "UC5.1.d" [weight=0.4];
+"UC5.1.i" -> "UC6.1.c" [weight=0.4];
+"UC6.1.c" -> "UC6.1.d" [weight=0.4];
+"UC6.1.c" -> "UC7.1.d" [weight=0.4,style=dashed,color="#C6A473"];
+"UC5.1.i" -> "UC6.3.c" [weight=0.4];
+"UC6.3.c" -> "UC6.1.d" [weight=0.4];
+"UC5.1.i" -> "UC7.1.c" [weight=0.4];
+"UC7.1.c" -> "UC7.1.d" [weight=0.4];
+"UC2.1.c" -> "UC2.3.c" [weight=0.4];
+"UC2.1.c" -> "UC2.2.d" [weight=0.4];
+"UC2.3.c" -> "UC2.4.c" [weight=0.4];
+"UC2.4.c" -> "UC5.1.d" [weight=0.4];
+"UC6.1.c" -> "UC1.1.d" [weight=0.4];
+"UC4.2.c" -> "UC5.1.d" [weight=0.4];
+"UC4.2.c" -> "UC6.1.d" [weight=0.4];
+"UC2.3.c" -> "UC2.2.d" [weight=0.4];
+"UC2.1.c" -> "UC1.3.c" [weight=0.4];
+}

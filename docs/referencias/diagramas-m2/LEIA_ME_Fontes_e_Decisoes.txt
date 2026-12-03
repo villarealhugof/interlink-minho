@@ -1,0 +1,33 @@
+INTERLINK MINHO — M2 · Ficheiros de arquitetura (proposta)
+
+FONTES
+- Apresentação M1.pptx — paleta original: navy #1F3A44, green #1F7A6E, bg #EEF3F2.
+- M1 TP2 G07 / Rascunho de requisitos v0.2 — UC01, UC02, UC03.1, UC03.2, UC04, UC05, UC06, UC07.
+- InterLink_Minho_4SRS_Modelo_Professor_Corrigido.xlsx e InterLink_Minho_4SRS_Arquitetura_Logica.dot.
+- TP7 ACSI 2026/27 (4SRS), Visual Paradigm para notação UML e 4+1,
+  Reactive Manifesto (reactivemanifesto.org), Microsoft Learn Pipes & Filters.
+
+NÃO CONFUNDIR COM IMPLEMENTAÇÃO
+- Diagramas são PROPOSTAS de arquitetura, sujeitos a validação do grupo/professor.
+- Fila de mensagens, workers independentes e implantação são decisões NOVAS propostas em M2;
+  não são objetos adicionais automaticamente extraídos do 4SRS nem tecnologia já instalada.
+- GTFS Realtime (RF14 e RF15) fica fora do MVP, sem comunicação em tempo real assumida.
+- Mapas RF09 e gestão de fontes RF13 têm prioridade Should.
+- Critérios de transbordo e cobertura do piloto ainda não validados pelo cliente.
+- "Prova" de Reactive Manifesto neste estado é demonstração argumentativa + testes planeados,
+  não uma medição de implementação.
+
+NOTAÇÃO
+- «interface», «control», «data» nos objetos 4SRS.
+- Diagramas UML 4+1: caso de uso / componentes / sequência e atividades / componentes / implantação.
+- SVG é vetor editável; DOT representa as 40 relações e o modelo lógico detalhado.
+
+DELIBERAÇÕES PENDENTES
+ADR-01 — Broker de mensagens: necessário? tecnologia e condições de operação a decidir.
+ADR-02 — Persistência dos resultados UC03.1: duração e política de retenção a decidir.
+ADR-03 — Critérios de transbordo (tempo, percurso pedonal e limiar de espera) a validar.
+ADR-04 — Deployment: número de nós, replicas, autoscaling e monitorização a definir.
+ADR-05 — Cenários de carga, limites e testes de desempenho a definir.
+ADR-06 — Cobertura e qualidade dos feeds do corredor Braga–Guimarães a verificar.
+
+Esta pasta contém SVGs e DOTs editáveis e PDFs para incorporar no Architecture Notebook.

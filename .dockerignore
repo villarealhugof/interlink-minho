@@ -1,0 +1,8 @@
+**
+!pom.xml
+!src/
+!src/**
+!exemplos/
+!exemplos/**
+!dados/
+!dados/amostra.json

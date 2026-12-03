@@ -1,0 +1,67 @@
+{
+  "messageId": "MSG-002",
+  "analysisId": "ANA-001",
+  "timestamp": "2026-11-25T12:00:01Z",
+  "sequenceNumber": 2,
+  "causationId": "MSG-001",
+  "deadlineAt": "2026-11-25T12:01:00Z",
+  "schemaVersion": "1.0",
+  "ofertaVersion": "TUB-2026-v1",
+  "criteriosVersion": "1.0",
+  "payload": {
+    "pedido": {
+      "origemId": "186",
+      "destinoId": "16",
+      "dataAnalise": "2026-06-15",
+      "horaInicio": "08:00:00",
+      "horaFim": "09:00:00",
+      "maxTransbordos": 1
+    },
+    "servicosAtivos": [
+      {
+        "tripId": "14_1",
+        "routeId": "14",
+        "serviceId": "1",
+        "paragens": [
+          {
+            "stopId": "186",
+            "sequencia": 1,
+            "horaChegada": "08:25:00",
+            "horaPartida": "08:25:00"
+          },
+          {
+            "stopId": "275",
+            "sequencia": 2,
+            "horaChegada": "08:25:48",
+            "horaPartida": "08:25:48"
+          },
+          {
+            "stopId": "16",
+            "sequencia": 5,
+            "horaChegada": "08:28:12",
+            "horaPartida": "08:28:12"
+          }
+        ]
+      },
+      {
+        "tripId": "96_5",
+        "routeId": "96",
+        "serviceId": "1",
+        "paragens": [
+          {
+            "stopId": "275",
+            "sequencia": 13,
+            "horaChegada": "08:40:48",
+            "horaPartida": "08:40:48"
+          },
+          {
+            "stopId": "16",
+            "sequencia": 16,
+            "horaChegada": "08:46:00",
+            "horaPartida": "08:46:00"
+          }
+        ]
+      }
+    ]
+  }
+}

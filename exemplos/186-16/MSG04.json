@@ -1,0 +1,79 @@
+{
+  "messageId": "MSG-004",
+  "analysisId": "ANA-001",
+  "timestamp": "2026-11-25T12:00:03Z",
+  "sequenceNumber": 4,
+  "causationId": "MSG-003",
+  "deadlineAt": "2026-11-25T12:01:00Z",
+  "schemaVersion": "1.0",
+  "ofertaVersion": "TUB-2026-v1",
+  "criteriosVersion": "1.0",
+  "payload": {
+    "pedido": {
+      "origemId": "186",
+      "destinoId": "16",
+      "dataAnalise": "2026-06-15",
+      "horaInicio": "08:00:00",
+      "horaFim": "09:00:00",
+      "maxTransbordos": 1
+    },
+    "alternativas": [
+      {
+        "alternativaId": "ALT-001",
+        "segmentos": [
+          {
+            "tripId": "14_1",
+            "origemId": "186",
+            "destinoId": "16",
+            "horaPartida": "08:25:00",
+            "horaChegada": "08:28:12"
+          }
+        ],
+        "transbordos": []
+      },
+      {
+        "alternativaId": "ALT-002",
+        "segmentos": [
+          {
+            "tripId": "14_1",
+            "origemId": "186",
+            "destinoId": "275",
+            "horaPartida": "08:25:00",
+            "horaChegada": "08:25:48"
+          },
+          {
+            "tripId": "96_5",
+            "origemId": "275",
+            "destinoId": "16",
+            "horaPartida": "08:40:48",
+            "horaChegada": "08:46:00"
+          }
+        ],
+        "transbordos": [
+          {
+            "transbordoId": "TR-001",
+            "tripChegadaId": "14_1",
+            "tripPartidaId": "96_5",
+            "paragemChegadaId": "275",
+            "paragemPartidaId": "275",
+            "horaChegada": "08:25:48",
+            "horaPartida": "08:40:48",
+            "tempoDisponivelSeg": 900,
+            "tempoMinimoSeg": 120,
+            "tempoPedonalSeg": 0,
+            "percursoVerificavel": true,
+            "lacunasDados": [],
+            "regrasAplicadas": [
+              "RB02",
+              "RB03"
+            ],
+            "fontes": [
+              "TUB-2026-v1",
+              "CRITERIOS-1.0"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

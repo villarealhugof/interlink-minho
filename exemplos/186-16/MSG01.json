@@ -1,0 +1,19 @@
+{
+  "messageId": "MSG-001",
+  "analysisId": "ANA-001",
+  "timestamp": "2026-11-25T12:00:00Z",
+  "sequenceNumber": 1,
+  "causationId": null,
+  "deadlineAt": "2026-11-25T12:01:00Z",
+  "schemaVersion": "1.0",
+  "ofertaVersion": "TUB-2026-v1",
+  "criteriosVersion": "1.0",
+  "payload": {
+    "origemId": "186",
+    "destinoId": "16",
+    "dataAnalise": "2026-06-15",
+    "horaInicio": "08:00:00",
+    "horaFim": "09:00:00",
+    "maxTransbordos": 1
+  }
+}

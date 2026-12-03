@@ -1,10 +1,15 @@
 # InterLink Minho · Protótipo M3
 
-Sistema de apoio à decisão para a análise de ligações intermunicipais de transporte público. O primeiro incremento implementa a Pipeline B sobre oferta GTFS previamente preparada. O caso das paragens 186 → 16 verifica o comportamento dos filtros com dados do exemplo TUB. A cobertura do corredor intermunicipal requer validação própria.
+Sistema de apoio à decisão para a análise de ligações intermunicipais de transporte público. O protótipo M3 está organizado em dois incrementos:
+
+- **Incremento 1 (horários planeados):** implementa a Pipeline B (`MSG01`–`MSG05`) sobre oferta GTFS Schedule previamente preparada. O caso de referência das paragens `186 → 16` em `2026-06-15` (viagem direta `14_1` e ligação via paragem `275` com `14_1` e `96_5`) valida o comportamento dos filtros com dados da TUB.
+- **Incremento 2 (GTFS Realtime — RF14 e RF15):** decisão posterior do grupo para antecipar a integração de dados operacionais e a reavaliação de transbordos através da reprodução local de uma captura real de `2026-10-19` (`TripUpdates`), sem mapa nem consulta a serviços externos. Os documentos originais do M2 e dos Desafios 1 a 5 permanecem inalterados.
+
+A cobertura do corredor intermunicipal requer validação própria.
 
 ## Começar
 
-1. Ler a [distribuição das tarefas](docs/plano.md) e a ficha do respetivo componente no [documento M3](docs/referencias/InterLink_Minho_M3_Desafios_1_a_5.docx).
+1. Ler a [divisão de tarefas confirmada](tarefas.md), o [plano dos dois incrementos](docs/plano.md) e a ficha do respetivo componente no [documento M3](docs/referencias/InterLink_Minho_M3_Desafios_1_a_5.docx).
 2. Com Python 3.8 ou superior, executar na raiz os comandos abaixo (em Windows pode usar-se `py -3` em vez de `python3`).
 3. Cada pessoa começa pelo exemplo de entrada da sua etapa. O produtor e o consumidor de cada tópico comparam os campos antes de juntar as rotas.
 

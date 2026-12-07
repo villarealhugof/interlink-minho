@@ -1,0 +1,12 @@
+{
+  "descricao": "Critérios versionados de avaliação e classificação de transbordos (COMP09 / DCriteriosVersionados). Valores exemplificativos do protótipo M3.",
+  "versoes": {
+    "1.0": {
+      "criteriosVersion": "1.0",
+      "fonteId": "CRITERIOS-1.0",
+      "tempoMinimoSeg": 120,
+      "limiarEsperaProlongadaSeg": 1200,
+      "notas": "Valores exemplificativos da secção 3.5 do documento M3 (não representam regras oficiais da TUB)."
+    }
+  }
+}

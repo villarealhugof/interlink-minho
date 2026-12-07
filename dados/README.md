@@ -7,7 +7,9 @@ A oferta estática TUB encontra-se extraída em `dados/map/` (`agency.txt`, `cal
 - **Fuso horário:** `Europe/Lisbon` (`agency.txt`).
 - **Validade atual de `dados/map/calendar.txt`:** `20260511` a `20261012` (cobre o caso de `2026-06-15`, incluindo o serviço `1` e as viagens `14_1` e `96_5`).
 - O responsável por COMP07/B1 regista fornecedor, origem, data de obtenção, versão (`TUB-2026-v1`), condições de redistribuição e prepara a amostra/fonte de teste com calendários e exceções explícitos.
-- O responsável por COMP08/COMP09 regista a versão dos critérios (`1.0`: 120 s de mínimo e 1200 s de limiar de espera prolongada) e a informação pedonal verificável entre paragens.
+- O responsável por COMP08/COMP09 (Hugo) preparou os ficheiros versionados de suporte:
+  - `dados/criterios.json` (`COMP09` / `DCriteriosVersionados`): versão `1.0` (`CRITERIOS-1.0`) com `tempoMinimoSeg = 120` (2 minutos de margem mínima de transbordo) e `limiarEsperaProlongadaSeg = 1200` (20 minutos para ativar `esperaProlongada=true` segundo a RB04). Valores exemplificativos da secção 3.5 do documento M3, não são regras oficiais da TUB.
+  - `dados/geografia_pedonal.json` (`COMP08` / `DGeografia`): assume `tempoPedonalSeg = 0` e `percursoVerificavel = true` quando a chegada e a partida ocorrem na mesma paragem (`paragemChegadaId == paragemPartidaId`, ex.: `275 → 275`). Para paragens diferentes, apenas percursos explicitamente registados em `percursos` são considerados verificáveis; se não houver registo, B3 assinala a lacuna `PERCURSO_PEDONAL_DESCONHECIDO` e B4 devolve `NAO_AVALIAVEL` com justificação (sem inventar distância ou tempo a pé).
 
 ## Incremento 2 — Capturas GTFS Realtime (19/10/2026)
 

@@ -1,0 +1,7 @@
+{
+  "descricao": "Informação geográfica e percursos pedonais verificáveis entre paragens (COMP08 / DGeografia).",
+  "fonteId": "GEOGRAFIA-1.0",
+  "mesmaParagemTempoPedonalSeg": 0,
+  "notas": "Quando paragemChegadaId é igual a paragemPartidaId assume-se 0 s de deslocação pedonal verificável. Entre paragens diferentes, apenas ligações explicitamente registadas em 'percursos' são consideradas verificáveis; a ausência de registo sinaliza uma lacuna de dados.",
+  "percursos": []
+}

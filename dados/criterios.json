@@ -6,7 +6,8 @@
       "fonteId": "CRITERIOS-1.0",
       "tempoMinimoSeg": 120,
       "limiarEsperaProlongadaSeg": 1200,
-      "notas": "Valores exemplificativos da secção 3.5 do documento M3 (não representam regras oficiais da TUB)."
+      "velocidadePedonalMps": 1.2,
+      "notas": "Valores exemplificativos da secção 3.5 do documento M3 e velocidade pedonal conservadora de referência alinhada com RF08 do M1 (não representam regras oficiais da TUB)."
     }
   }
 }

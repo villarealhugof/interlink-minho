@@ -54,8 +54,11 @@ public class RepositorioCriterios {
             String fonteId = no.path("fonteId").asText("CRITERIOS-" + versao);
             int tempoMinimoSeg = no.path("tempoMinimoSeg").asInt();
             int limiarEsperaProlongadaSeg = no.path("limiarEsperaProlongadaSeg").asInt();
+            double velocidadePedonalMps = no.path("velocidadePedonalMps").asDouble(1.2);
 
-            mapa.put(versao, new CriterioAvaliacao(versao, fonteId, tempoMinimoSeg, limiarEsperaProlongadaSeg));
+            mapa.put(versao, new CriterioAvaliacao(
+                    versao, fonteId, tempoMinimoSeg, limiarEsperaProlongadaSeg, velocidadePedonalMps
+            ));
         }
         return new RepositorioCriterios(mapa);
     }

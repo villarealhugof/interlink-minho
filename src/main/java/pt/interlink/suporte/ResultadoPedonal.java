@@ -10,10 +10,14 @@ package pt.interlink.suporte;
  *                            {@code false} quando existe lacuna de dados geográficos/pedonais.
  * @param codigoLacuna        Código da lacuna de dados quando {@code percursoVerificavel == false}
  *                            (ex.: "PERCURSO_PEDONAL_DESCONHECIDO"), ou {@code null} se não houver lacuna.
+ * @param fonteGeografica     Identificação da fonte geográfica usada quando o percurso envolve
+ *                            paragens distintas (ex.: "OSM-OSRM-foot"), ou {@code null} quando
+ *                            ocorre na mesma paragem ou não há percurso verificável.
  */
 public record ResultadoPedonal(
         Integer tempoPedonalSeg,
         boolean percursoVerificavel,
-        String codigoLacuna
+        String codigoLacuna,
+        String fonteGeografica
 ) {
 }

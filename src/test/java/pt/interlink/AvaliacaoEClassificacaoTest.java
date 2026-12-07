@@ -169,6 +169,31 @@ class AvaliacaoEClassificacaoTest {
     }
 
     @Test
+    @DisplayName("Par real de Braga em dados/geografia_pedonal.json (275 -> 1557, 99 s) é avaliado com fonte OSM-OSRM-foot")
+    void parRealDeBragaNoFicheiroGeografiaPedonal() throws IOException {
+        ObjectNode msg03 = (ObjectNode) MAPPER.readTree(Path.of("exemplos/186-16/MSG03.json").toFile());
+        ObjectNode tr = (ObjectNode) msg03.path("payload").path("alternativas").get(1).path("transbordos").get(0);
+        // Par real pré-calculado pelo OpenStreetMap: 275 (CARMO (MERCADO)) -> 1557 (CARMO), 118.6 m -> 99 s
+        tr.put("paragemChegadaId", "275");
+        tr.put("paragemPartidaId", "1557");
+        tr.put("horaChegada", "08:25:00");
+        tr.put("horaPartida", "08:30:00"); // 300 s >= 120 s (mínimo) + 99 s (pedonal) = 219 s -> VIAVEL
+
+        AvaliadorTransbordosB3 b3 = new AvaliadorTransbordosB3(criteriosReais, geografiaReal);
+        ClassificadorTransbordosB4 b4 = new ClassificadorTransbordosB4(criteriosReais);
+
+        ObjectNode msg05 = b4.classificar(b3.avaliar(msg03));
+        JsonNode trFinal = msg05.path("payload").path("alternativas").get(1).path("transbordos").get(0);
+
+        assertEquals(300, trFinal.path("tempoDisponivelSeg").asInt());
+        assertEquals(99, trFinal.path("tempoPedonalSeg").asInt());
+        assertTrue(trFinal.path("percursoVerificavel").asBoolean());
+        assertEquals("VIAVEL", trFinal.path("classificacao").asText());
+        assertFalse(trFinal.path("esperaProlongada").asBoolean());
+        assertEquals("OSM-OSRM-foot", trFinal.path("fontes").get(2).asText());
+    }
+
+    @Test
     @DisplayName("Horários GTFS acima das 24:00:00 são calculados corretamente")
     void horariosGtfsAposMeiaNoite() {
         assertEquals(900, TempoGtfs.diferencaSegundos("23:55:00", "24:10:00"));

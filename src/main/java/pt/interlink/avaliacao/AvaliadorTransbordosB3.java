@@ -240,6 +240,9 @@ public class AvaliadorTransbordosB3 {
             fontes.add(ofertaVersion);
         }
         criterioOpt.ifPresent(c -> fontes.add(c.fonteId()));
+        if (pedonal.fonteGeografica() != null && !pedonal.fonteGeografica().isBlank()) {
+            fontes.add(pedonal.fonteGeografica());
+        }
         avaliado.set("fontes", fontes);
 
         return avaliado;

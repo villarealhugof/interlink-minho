@@ -1,6 +1,18 @@
 services:
+  kafka-init:
+    image: apache/kafka:3.9.1
+    user: "0:0"
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - chown -R 1000:1000 /tmp/kraft-combined-logs
+
   kafka:
     image: apache/kafka:3.9.1
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:9092:9092"
     environment:
@@ -22,6 +34,7 @@ services:
       interval: 5s
       timeout: 10s
       retries: 20
+
   topicos:
     image: apache/kafka:3.9.1
     depends_on:
@@ -33,6 +46,7 @@ services:
         for nome in pedido servicos-ativos alternativas-candidatas transbordos-avaliados resultados-classificados rejeitados; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --partitions 1 --replication-factor 1 --topic "analise.$$nome"
         done
+
   b1:
     build: .
     environment:
@@ -40,5 +54,23 @@ services:
     depends_on:
       topicos:
         condition: service_completed_successfully
+
+  postgres:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: interlink
+      POSTGRES_USER: interlink
+      POSTGRES_PASSWORD: interlink_dev
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U interlink -d interlink"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   kafka-data:
+  postgres-data:

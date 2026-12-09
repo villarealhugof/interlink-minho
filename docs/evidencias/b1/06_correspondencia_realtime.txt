@@ -1,0 +1,81 @@
+﻿Captura: dados\realtime\trip_updates (2).pb
+  header.timestamp: 2026-10-19T16:27:08Z
+  atualizacoes de viagem: 70
+Oferta estatica: dados\map (TUB-2026-v1)
+
+Viagens ausentes da oferta estatica: 3
+  5_433    15 paragens previstas; stop_id inexistentes em stops.txt: 2220
+  5_465    3 paragens previstas
+  5_497    2 paragens previstas
+
+Viagens com divergencia de sequencia: 8
+  7_245    1 de 25 paragens divergem; 1.a: stop_sequence 29 -> captura 11, oferta 124
+  7_246    3 de 34 paragens divergem; 1.a: stop_sequence 27 -> captura 9, oferta 121
+  24_171   22 de 22 paragens divergem; 1.a: stop_sequence 24 -> captura 1829, oferta 15
+  24_172   29 de 29 paragens divergem; 1.a: stop_sequence 17 -> captura 9, oferta 121
+  41_200   11 de 23 paragens divergem; 1.a: stop_sequence 39 -> captura 2113, oferta 2112
+  41_201   11 de 24 paragens divergem; 1.a: stop_sequence 39 -> captura 2113, oferta 2112
+  41_202   11 de 43 paragens divergem; 1.a: stop_sequence 39 -> captura 2113, oferta 2112
+  74_234   13 de 15 paragens divergem; 1.a: stop_sequence 10 -> captura 9, oferta 121
+
+Viagens compativeis (lista para B2): 59
+  trip_id  route_id service_id
+  2_325    2        1
+  2_326    2        1
+  2_392    2        1
+  7_271    7        1
+  7_272    7        1
+  13_57    13       1
+  14_134   14       1
+  19_79    19       1
+  21_8     21       1
+  21_65    21       1
+  24_128   24       1
+  24_129   24       1
+  24_130   24       1
+  24_140   24       1
+  33_12    33       1
+  33_23    33       1
+  36_4     36       1
+  37_40    37       1
+  40_129   40       1
+  40_130   40       1
+  40_131   40       1
+  43_238   43       1
+  43_316   43       9
+  45_411   45       1
+  45_439   45       1
+  45_440   45       1
+  46_9     46       1
+  50_24    50       1
+  52_27    52       1
+  53_29    53       1
+  58_97    58       1
+  59_31    59       1
+  63_144   63       1
+  72_26    72       1
+  73_146   73       1
+  74_81    74       1
+  80_108   80       1
+  84_3     84       1
+  85_13    85       1
+  85_27    85       1
+  87_481   87       1
+  87_533   87       1
+  87_534   87       1
+  90_144   90       1
+  90_233   90       1
+  90_259   90       1
+  90_260   90       1
+  94_23    94       1
+  95_32    95       1
+  95_79    95       1
+  95_80    95       1
+  96_59    96       1
+  96_72    96       1
+  96_73    96       1
+  97_24    97       1
+  98_10    98       1
+  315_2    315      1
+  501_7    501      1
+  501_19   501      1

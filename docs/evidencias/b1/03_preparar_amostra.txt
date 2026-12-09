@@ -1,0 +1,7 @@
+﻿Gerado: dados\amostra.json
+  calendar:       2 linhas (servicos 1, 2)
+  calendar_dates: 18 linhas
+  trips:          3 linhas (14_1, 96_5, 96_169)
+  stop_times 14_1    44 paragens
+  stop_times 96_5    24 paragens
+  stop_times 96_169  24 paragens

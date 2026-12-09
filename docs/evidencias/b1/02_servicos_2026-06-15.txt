@@ -1,0 +1,18 @@
+﻿Data: 2026-06-15 (monday)
+Validade de calendar.txt: 20260511 a 20261012
+
+Servico  dia da semana  dentro da validade  resultado        viagens
+  1      sim            sim                ATIVO            1911
+  2      nao            sim                inativo          795
+  3      nao            sim                inativo          700
+  4      nao            sim                inativo          81
+  5      nao            sim                inativo          0
+  6      nao            sim                inativo          1
+  7      sim            sim                ATIVO            0
+  8      nao            sim                inativo          0
+  9      sim            sim                ATIVO            106
+  10     sim            sim                ATIVO            51
+
+Excecoes em calendar_dates.txt para 20260615: 0
+
+Servicos ativos: 1, 7, 9, 10  (2068 viagens)

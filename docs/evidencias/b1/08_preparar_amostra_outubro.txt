@@ -1,0 +1,9 @@
+﻿Gerado: dados\amostra_2026-10-19.json
+  ofertaVersion:  TUB-2026-v1-amostra-20261019
+  instanteCaptura: 2026-10-19T16:27:08Z
+  trips:          59 viagens compativeis
+  calendar:       2 linhas (servicos 1, 9, sem alteracao)
+  calendar_dates: 20 linhas, das quais 2 acrescentadas:
+    service_id=1 date=20261019 exception_type=1
+    service_id=9 date=20261019 exception_type=1
+  stop_times:     2131 linhas

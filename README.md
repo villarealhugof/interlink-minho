@@ -44,20 +44,3 @@ git push -u origin main
 Adicionar os restantes quatro colegas em Settings → Collaborators ou pela equipa da organização. Cada colega aceita o convite e usa `git clone URL_DO_REPOSITORIO`. Para começar uma tarefa, atualizar main com `git pull --ff-only` e criar uma branch, por exemplo `git switch -c feat/b2-pesquisa`. Abrir um pull request para main, indicar a mensagem usada como entrada, o resultado observado e pedir revisão ao colega indicado no plano.
 
 Os slides da UC ficam na plataforma da disciplina. Se o grupo disponibilizar o projeto editável Visual Paradigm, colocá-lo em docs/referencias com a versão correspondente ao M2.
-
-
-## Amostra de teste COMP07/B1
-
-**Proveniência da oferta (`dados/map/`):**
-- **Fornecedor:** Transportes Urbanos de Braga (TUB), https://www.tub.pt.
-- **Versão:** `TUB-2026-v1`.
-
-**Verificação:** `scripts/verificar_gtfs.py` confirma os ficheiros e colunas usados por B1 e a presença das viagens `14_1` e `96_5` (evidência: `docs/evidencias/b1/01_verificar_gtfs.txt`).
-
-**Serviços ativos em 2026-06-15 (segunda-feira):** `1, 7, 9, 10` (2068 viagens), calculados por `scripts/servicos_por_data.py` (evidência: `docs/evidencias/b1/02_servicos_2026-06-15.txt`).
-
-**Amostra `dados/amostra.json`:** extrato direto de `dados/map/`, gerado por `scripts/preparar_amostra.py` (evidência: `docs/evidencias/b1/03_preparar_amostra.txt`). Não contém valores inventados. Inclui:
-- `14_1` e `96_5`: serviço `1` (dias úteis), devem ser selecionadas em `2026-06-15`;
-- `96_169`: serviço `2` (sábados), serviço inativo em `2026-06-15`, deve ser excluída.
-
-**Nota sobre exceções:** os dados reais não têm exceções (`calendar_dates.txt`) em 2026; as 18 exceções do serviço `1` incluídas na amostra são de 2012 a 2019 e não afetam `2026-06-15`. Por isso, o caso "inativo ou excecionado" da tarefa é coberto por um serviço inativo real (`96_169`), sem criar exceções fictícias.

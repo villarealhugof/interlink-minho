@@ -9,7 +9,7 @@
 - [ ] 06. Implementar o comando local de reprodução offline da captura de `2026-10-19` (assinalada como reprodução de captura real, sem mapa nem serviço externo) e entregá-lo validado aos responsáveis de B1 e B2.
 
 ## Pedro
-- [ ] 07. Verificar os ficheiros GTFS em `dados/map/` (`trips.txt`, `stop_times.txt`, `calendar.txt`, `calendar_dates.txt`, `stops.txt`, `routes.txt`), preparar `dados/amostra.json` (ou a fonte SQL de COMP07) para `2026-06-15` — incluindo `14_1`, `96_5` e um serviço inativo ou excecionado — e documentar a proveniência e a versão `TUB-2026-v1` em `dados/README.md`.
+- [x] 07. Verificar os ficheiros GTFS em `dados/map/` (`trips.txt`, `stop_times.txt`, `calendar.txt`, `calendar_dates.txt`, `stops.txt`, `routes.txt`), preparar `dados/amostra.json` (ou a fonte SQL de COMP07) para `2026-06-15` — incluindo `14_1`, `96_5` e um serviço inativo ou excecionado — e documentar a proveniência e a versão `TUB-2026-v1` em `dados/README.md`.
 - [ ] 08. Implementar a seleção de serviços ativos de COMP02/B1 a partir de `exemplos/186-16/MSG01.json`, conservando `analysisId`, `deadlineAt` e versões e gerando um novo `messageId` com `causationId` igual ao da MSG01.
 - [ ] 09. Escrever testes unitários para B1 que confirmem a seleção de `14_1` e `96_5` conforme `exemplos/186-16/MSG02.json`, a exclusão de viagens com serviço inativo ou exceção de calendário e o comportamento idempotente perante reentrega da MSG01.
 - [ ] 10. Configurar a rota Camel de COMP02 entre `analise.pedido` e `analise.servicos-ativos` com chave `analysisId`, confirmar a publicação da MSG02 e validar com o responsável de B2 que COMP03 consome e processa a saída real.

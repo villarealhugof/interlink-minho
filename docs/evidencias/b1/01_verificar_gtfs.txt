@@ -1,0 +1,13 @@
+﻿Ficheiros GTFS em C:\Users\Pedro\Documents\MEGSI\Anßlise e Conceτπo de Sistemas de Informaτπo\interlink-minho\dados\map
+  trips.txt               3645 linhas  OK
+  stop_times.txt        117113 linhas  OK
+  calendar.txt              10 linhas  OK
+  calendar_dates.txt        36 linhas  OK
+  stops.txt               1999 linhas  OK
+  routes.txt                80 linhas  OK
+
+Viagens de referencia
+  14_1   route_id=14 service_id=1  44 paragens em stop_times.txt
+  96_5   route_id=96 service_id=1  24 paragens em stop_times.txt
+
+Resultado: sem problemas

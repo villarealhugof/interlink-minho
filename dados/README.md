@@ -35,3 +35,14 @@ As capturas reais encontradas no repositório estão em:
 - `96_169`: serviço `2` (sábados), serviço inativo em `2026-06-15`, deve ser excluída.
 
 **Nota sobre exceções:** os dados reais não têm exceções (`calendar_dates.txt`) em 2026; as 18 exceções do serviço `1` incluídas na amostra são de 2012 a 2019 e não afetam `2026-06-15`. Por isso, o caso "inativo ou excecionado" da tarefa é coberto por um serviço inativo real (`96_169`), sem criar exceções fictícias.
+
+## Cobertura de calendário para 2026-10-19 (tarefa 11)
+
+- **Problema:** `dados/map/calendar.txt` termina em `20261012`; a captura `dados/realtime/trip_updates (2).pb` é de `2026-10-19` (segunda-feira). Não existe no projeto outra versão da oferta. Com `dados/map/`, nenhum serviço está ativo nessa data.
+- **Solução:** amostra de teste explicitamente documentada, `dados/amostra_2026-10-19.json`, gerada por `scripts/preparar_amostra_outubro.py` (evidência: `docs/evidencias/b1/08_preparar_amostra_outubro.txt`). `dados/map/` e o código de B1 não são alterados.
+- **Origem:** extrato de `dados/map/` (TUB-2026-v1), apenas com as 59 viagens compatíveis com a captura (tarefa 12, `docs/evidencias/b1/06_correspondencia_realtime.txt`). Ficam de fora as 3 viagens ausentes (`5_433`, `5_465`, `5_497`) e as 8 com divergência de sequência.
+- **Extensão de teste:** as linhas de `calendar.txt` dos serviços `1` e `9` são copiadas sem alteração; acrescenta-se uma exceção por serviço em `calendar_dates` (`service_id=1` e `service_id=9`, `date=20261019`, `exception_type=1`), identificadas no campo `extensaoTeste` da amostra.
+- **Pressuposto:** a oferta válida até `2026-10-12` mantinha-se em `2026-10-19` para estas viagens. Fundamento: as 59 viagens têm todas as paragens previstas com o mesmo `stop_id` na mesma `stop_sequence` e pertencem a serviços de dias úteis (`1` e `9`), coerentes com uma segunda-feira.
+- **Versão da oferta:** `TUB-2026-v1-amostra-20261019` (distinta de `TUB-2026-v1`; B1 rejeita pedidos com outra versão).
+- **Data de serviço:** `2026-10-19`.
+- **Instante da captura:** `2026-10-19T16:27:08Z` (`header.timestamp`).

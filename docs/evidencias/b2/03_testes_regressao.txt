@@ -1,0 +1,605 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< pt.interlink:pipeline-b >-----------------------
+[INFO] Building pipeline-b 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24855 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ pipeline-b ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ pipeline-b ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ pipeline-b ---
+[INFO] skip non existing resourceDirectory C:\Users\migue\Projetos\interlink-minho\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ pipeline-b ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ pipeline-b ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running pt.interlink.AvaliacaoEClassificacaoTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.470 s -- in pt.interlink.AvaliacaoEClassificacaoTest
+[INFO] Running pt.interlink.mensagens.MensagemJsonTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.339 s -- in pt.interlink.mensagens.MensagemJsonTest
+[INFO] Running pt.interlink.pedido.PedidoAnaliseTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in pt.interlink.pedido.PedidoAnaliseTest
+[INFO] Running pt.interlink.pedido.RotaSubmissaoPedidoTest
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-1) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-1) started in 18ms (build:0ms init:0ms start:18ms)
+[main] ERROR org.apache.camel.processor.errorhandler.DefaultErrorHandler - Failed delivery for (MessageId: DF6D5B9EC3EE5F5-0000000000000000 on ExchangeId: DF6D5B9EC3EE5F5-0000000000000000). Exhausted after delivery attempt: 1 caught: java.lang.IllegalArgumentException: O analysisId é obrigatório.
+
+Message History (source location and message history is disabled)
+---------------------------------------------------------------------------------------------------------------------------------------
+Source                                   ID                             Processor                                          Elapsed (ms)
+                                         rota-comp01-submissao/rota-com from[direct://msg01]                                         17
+	...
+                                         rota-comp01-submissao/process1 Processor@0x56bc3fac                                          0
+
+Stacktrace
+---------------------------------------------------------------------------------------------------------------------------------------
+java.lang.IllegalArgumentException: O analysisId é obrigatório.
+	at pt.interlink.pedido.RotaSubmissaoPedido.lambda$configure$0(RotaSubmissaoPedido.java:93)
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.handleFirst(RedeliveryErrorHandler.java:440)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.run(RedeliveryErrorHandler.java:416)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59)
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:347)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:323)
+	at org.apache.camel.component.direct.DirectProducer.process(DirectProducer.java:102)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.processNonTransacted(SharedCamelInternalProcessor.java:156)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:133)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor$1.process(SharedCamelInternalProcessor.java:89)
+	at org.apache.camel.impl.engine.DefaultAsyncProcessorAwaitManager.process(DefaultAsyncProcessorAwaitManager.java:82)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:86)
+	at org.apache.camel.support.cache.DefaultProducerCache.send(DefaultProducerCache.java:178)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:175)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:171)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:152)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:186)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:194)
+	at pt.interlink.pedido.RotaSubmissaoPedidoTest.lambda$rejeitaMensagemSemAnalysisId$0(RotaSubmissaoPedidoTest.java:175)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:53)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at pt.interlink.pedido.RotaSubmissaoPedidoTest.rejeitaMensagemSemAnalysisId(RotaSubmissaoPedidoTest.java:173)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:767)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:156)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:147)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:103)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:92)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:86)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$8(TestMethodTestDescriptor.java:217)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:213)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:138)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:68)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:198)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:169)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:93)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:141)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:57)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LazyLauncher.execute(LazyLauncher.java:56)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:184)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:148)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:122)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://pedido is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-1) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-1) shutdown in 12ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-2) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-2) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-2) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-2) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-3) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-3) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://pedido is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-3) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-3) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-4) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-4) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://pedido is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-4) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp01-submissao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-4) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.594 s -- in pt.interlink.pedido.RotaSubmissaoPedidoTest
+[INFO] Running pt.interlink.pedido.SubmissaoPedidoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in pt.interlink.pedido.SubmissaoPedidoTest
+[INFO] Running pt.interlink.persistencia.ContratoEstadoPipelineTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in pt.interlink.persistencia.ContratoEstadoPipelineTest
+[INFO] Running pt.interlink.persistencia.IntegracaoPostgresKafkaTest
+[WARNING] Tests run: 4, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 0.115 s -- in pt.interlink.persistencia.IntegracaoPostgresKafkaTest
+[INFO] Running pt.interlink.persistencia.PersistenciaComp06Test
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-5) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:3)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp05-b4-classificacao (direct://msg04)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp06-persistencia (direct://msg05)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-5) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://confirmacao is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-5) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:3)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp06-persistencia (direct://msg05)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp05-b4-classificacao (direct://msg04)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-5) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in pt.interlink.persistencia.PersistenciaComp06Test
+[INFO] Running pt.interlink.persistencia.PersistenciaRealtimeComp06Test
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.104 s -- in pt.interlink.persistencia.PersistenciaRealtimeComp06Test
+[INFO] Running pt.interlink.pesquisa.IntegracaoB1B2B3Test
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-6) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:3)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp02-b1-selecao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-6) started in 2ms (build:0ms init:0ms start:2ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg02 is satisfied
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg03 is satisfied
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg04 is satisfied
+Integracao B1 -> B2 -> B3 validada.
+Alternativas encontradas: 4
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-6) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:3)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp02-b1-selecao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-6) shutdown in 2ms (uptime:0s)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.073 s -- in pt.interlink.pesquisa.IntegracaoB1B2B3Test
+[INFO] Running pt.interlink.pesquisa.IntegracaoKafkaB2Test
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0 s -- in pt.interlink.pesquisa.IntegracaoKafkaB2Test
+[INFO] Running pt.interlink.pesquisa.PesquisadorAlternativasB2Test
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in pt.interlink.pesquisa.PesquisadorAlternativasB2Test
+[INFO] Running pt.interlink.pesquisa.PesquisaOutubroB2Test
+==============================
+RT01 VALIDADO POR B2
+Origem: 1423
+Destino: 1829
+Viagens: 19_79 -> 87_534
+Transbordo: 275
+Chegada planeada: 17:29:18
+Partida planeada: 17:37:50
+Chegada prevista: 17:30:09
+Partida prevista: 17:40:13
+Intervalo planeado: 512 s
+Intervalo previsto: 604 s
+==============================
+==============================
+RT03 VALIDADO POR B2
+Origem: 12
+Destino: 15
+Viagens: 85_27 -> 90_260
+Transbordo: 275
+Chegada planeada: 17:35:42
+Partida planeada: 17:39:09
+Chegada prevista: 18:00:26
+Partida prevista: 17:46:33
+Intervalo planeado: 207 s
+Intervalo previsto: -833 s
+==============================
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in pt.interlink.pesquisa.PesquisaOutubroB2Test
+[INFO] Running pt.interlink.pesquisa.RotaPesquisaB2Test
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-7) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started route1 (direct://falha)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-7) started in 1ms (build:0ms init:0ms start:1ms)
+[main] ERROR org.apache.camel.processor.errorhandler.DefaultErrorHandler - Failed delivery for (MessageId: 6C7A5A908BABEA0-0000000000000000 on ExchangeId: 6C7A5A908BABEA0-0000000000000000). Exhausted after delivery attempt: 1 caught: java.lang.IllegalStateException: Falha de publicação simulada
+
+Message History (source location and message history is disabled)
+---------------------------------------------------------------------------------------------------------------------------------------
+Source                                   ID                             Processor                                          Elapsed (ms)
+                                         rota-comp03-b2-pesquisa/rota-c from[direct://msg02]                                          1
+	...
+                                         route1/process14               Processor@0x1bd0b0e5                                          0
+
+Stacktrace
+---------------------------------------------------------------------------------------------------------------------------------------
+java.lang.IllegalStateException: Falha de publicação simulada
+	at pt.interlink.pesquisa.RotaPesquisaB2Test$1.lambda$configure$0(RotaPesquisaB2Test.java:339)
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.handleFirst(RedeliveryErrorHandler.java:440)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.run(RedeliveryErrorHandler.java:416)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59)
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:347)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:323)
+	at org.apache.camel.component.direct.DirectProducer.process(DirectProducer.java:102)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.processNonTransacted(SharedCamelInternalProcessor.java:156)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:133)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor$1.process(SharedCamelInternalProcessor.java:89)
+	at org.apache.camel.impl.engine.DefaultAsyncProcessorAwaitManager.process(DefaultAsyncProcessorAwaitManager.java:82)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:86)
+	at org.apache.camel.support.cache.DefaultProducerCache.send(DefaultProducerCache.java:178)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:175)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:171)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:152)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:186)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:194)
+	at pt.interlink.pesquisa.RotaPesquisaB2Test.lambda$naoDeveConcluirEtapaSePublicacaoFalhar$3(RotaPesquisaB2Test.java:350)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:53)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at pt.interlink.pesquisa.RotaPesquisaB2Test.naoDeveConcluirEtapaSePublicacaoFalhar(RotaPesquisaB2Test.java:349)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:767)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:156)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:147)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:103)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:92)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:86)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$8(TestMethodTestDescriptor.java:217)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:213)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:138)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:68)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:198)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:169)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:93)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:141)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:57)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LazyLauncher.execute(LazyLauncher.java:56)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:184)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:148)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:122)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-7) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped route1 (direct://falha)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-7) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-8) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-8) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-8) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-8) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-9) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-9) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg03 is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-9) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-9) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-10) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-10) started in 1ms (build:0ms init:0ms start:1ms)
+[main] ERROR org.apache.camel.processor.errorhandler.DefaultErrorHandler - Failed delivery for (MessageId: 1A45676D5755DCC-0000000000000000 on ExchangeId: 1A45676D5755DCC-0000000000000000). Exhausted after delivery attempt: 1 caught: java.lang.IllegalStateException: Dependência anterior ainda não concluída (última sequência=1, esperada=2).
+
+Message History (source location and message history is disabled)
+---------------------------------------------------------------------------------------------------------------------------------------
+Source                                   ID                             Processor                                          Elapsed (ms)
+                                         rota-comp03-b2-pesquisa/rota-c from[direct://msg02]                                          0
+	...
+                                         rota-comp03-b2-pesquisa/proces Processor@0x20749d9                                           0
+
+Stacktrace
+---------------------------------------------------------------------------------------------------------------------------------------
+java.lang.IllegalStateException: Dependência anterior ainda não concluída (última sequência=1, esperada=2).
+	at pt.interlink.pesquisa.RotaPesquisaB2.prepararMensagem(RotaPesquisaB2.java:210)
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.handleFirst(RedeliveryErrorHandler.java:440)
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$SimpleTask.run(RedeliveryErrorHandler.java:416)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148)
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59)
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:347)
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:323)
+	at org.apache.camel.component.direct.DirectProducer.process(DirectProducer.java:102)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.processNonTransacted(SharedCamelInternalProcessor.java:156)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:133)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor$1.process(SharedCamelInternalProcessor.java:89)
+	at org.apache.camel.impl.engine.DefaultAsyncProcessorAwaitManager.process(DefaultAsyncProcessorAwaitManager.java:82)
+	at org.apache.camel.impl.engine.SharedCamelInternalProcessor.process(SharedCamelInternalProcessor.java:86)
+	at org.apache.camel.support.cache.DefaultProducerCache.send(DefaultProducerCache.java:178)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:175)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:171)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.send(DefaultProducerTemplate.java:152)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:186)
+	at org.apache.camel.impl.engine.DefaultProducerTemplate.sendBody(DefaultProducerTemplate.java:194)
+	at pt.interlink.pesquisa.RotaPesquisaB2Test.lambda$deveAguardarDependenciaAnterior$1(RotaPesquisaB2Test.java:221)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:53)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3128)
+	at pt.interlink.pesquisa.RotaPesquisaB2Test.deveAguardarDependenciaAnterior(RotaPesquisaB2Test.java:220)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:767)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:156)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:147)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:103)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:92)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:86)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$8(TestMethodTestDescriptor.java:217)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:213)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:138)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:68)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:198)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:169)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:93)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:141)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:57)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LazyLauncher.execute(LazyLauncher.java:56)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:184)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:148)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:122)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-10) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-10) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-11) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-11) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-11) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-11) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-12) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-12) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-12) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-12) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-13) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-13) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-13) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp03-b2-pesquisa (direct://msg02)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-13) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.149 s -- in pt.interlink.pesquisa.RotaPesquisaB2Test
+[INFO] Running pt.interlink.realtime.LeitorGtfsRealtimeTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.155 s -- in pt.interlink.realtime.LeitorGtfsRealtimeTest
+[INFO] Running pt.interlink.realtime.ReproducaoRealtimeCliTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.85 s -- in pt.interlink.realtime.ReproducaoRealtimeCliTest
+[INFO] Running pt.interlink.ReavaliacaoRealtimeTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in pt.interlink.ReavaliacaoRealtimeTest
+[INFO] Running pt.interlink.rejeitados.RejeitadosOutboxEDiagnosticoTest
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-14) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-rejeitados-publicacao (direct://enviar-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-14) started in 5ms (build:0ms init:0ms start:5ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://rejeitados is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-14) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-rejeitados-publicacao (direct://enviar-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-14) shutdown in 1ms (uptime:0s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-15) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-rejeitados-publicacao (direct://enviar-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-rejeitados-diagnostico (direct://consumir-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-15) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://rejeitados is satisfied
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://diagnostico is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-15) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-rejeitados-diagnostico (direct://consumir-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-rejeitados-publicacao (direct://enviar-rejeitado)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-15) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.088 s -- in pt.interlink.rejeitados.RejeitadosOutboxEDiagnosticoTest
+[INFO] Running pt.interlink.RotasCamelB3B4Test
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-16) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp05-b4-classificacao (direct://msg04)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-16) started in 1ms (build:0ms init:0ms start:1ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg04 is satisfied
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg05 is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-16) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:2)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp05-b4-classificacao (direct://msg04)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp04-b3-avaliacao (direct://msg03)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-16) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in pt.interlink.RotasCamelB3B4Test
+[INFO] Running pt.interlink.selecao.AmostraOutubroB1Test
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.282 s -- in pt.interlink.selecao.AmostraOutubroB1Test
+[INFO] Running pt.interlink.selecao.CorrespondenciaRealtimeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in pt.interlink.selecao.CorrespondenciaRealtimeTest
+[INFO] Running pt.interlink.selecao.RotaSelecaoB1Test
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-17) is starting
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes startup (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Started rota-comp02-b1-selecao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-17) started in 2ms (build:0ms init:0ms start:2ms)
+[main] INFO org.apache.camel.component.mock.MockEndpoint - Asserting: mock://msg02 is satisfied
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-17) is shutting down (timeout:45s)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Routes stopped (total:1)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext -     Stopped rota-comp02-b1-selecao (direct://msg01)
+[main] INFO org.apache.camel.impl.engine.AbstractCamelContext - Apache Camel 4.10.2 (camel-17) shutdown in 1ms (uptime:0s)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in pt.interlink.selecao.RotaSelecaoB1Test
+[INFO] Running pt.interlink.selecao.SeletorServicosB1Test
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.187 s -- in pt.interlink.selecao.SeletorServicosB1Test
+[INFO] 
+[INFO] Results:
+[INFO] 
+[WARNING] Tests run: 121, Failures: 0, Errors: 0, Skipped: 5
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  20.365 s
+[INFO] Finished at: 2026-12-11T23:55:33Z
+[INFO] ------------------------------------------------------------------------

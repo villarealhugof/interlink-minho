@@ -1,0 +1,28 @@
+﻿==============================
+RT01 VALIDADO POR B2
+Origem: 1423
+Destino: 1829
+Viagens: 19_79 -> 87_534
+Transbordo: 275
+Chegada planeada: 17:29:18
+Partida planeada: 17:37:50
+Chegada prevista: 17:30:09
+Partida prevista: 17:40:13
+Intervalo planeado: 512 s
+Intervalo previsto: 604 s
+==============================
+
+==============================
+RT03 VALIDADO POR B2
+Origem: 12
+Destino: 15
+Viagens: 85_27 -> 90_260
+Transbordo: 275
+Chegada planeada: 17:35:42
+Partida planeada: 17:39:09
+Chegada prevista: 18:00:26
+Partida prevista: 17:46:33
+Intervalo planeado: 207 s
+Intervalo previsto: -833 s
+==============================
+

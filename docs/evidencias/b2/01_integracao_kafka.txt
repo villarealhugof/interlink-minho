@@ -1,0 +1,9 @@
+    <system-out><![CDATA[MSG02 recebida em analise.servicos-ativos | chave: ANA-KAFKA-b934a38d-01e4-4ea8-8bed-8e4e4fd6df98
+MSG03 recebida em analise.alternativas-candidatas | chave: ANA-KAFKA-b934a38d-01e4-4ea8-8bed-8e4e4fd6df98
+MSG04 recebida em analise.transbordos-avaliados | chave: ANA-KAFKA-b934a38d-01e4-4ea8-8bed-8e4e4fd6df98
+INTEGRACAO REAL KAFKA B1 -> B2 -> B3 VALIDADA
+Alternativas encontradas: 4
+-------------------------------------------------------------------------------
+Test set: pt.interlink.pesquisa.IntegracaoKafkaB2Test
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.13 s -- in pt.interlink.pesquisa.IntegracaoKafkaB2Test

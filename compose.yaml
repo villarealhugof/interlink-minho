@@ -1,4 +1,23 @@
+x-worker: &worker
+  image: interlink-pipeline:local
+  build: .
+  environment:
+    BROKERS: kafka:29092
+    POSTGRES_URL: jdbc:postgresql://postgres:5432/interlink
+    POSTGRES_USER: interlink
+    POSTGRES_PASSWORD: interlink_dev
+    DADOS_DIR: /app/dados
+    OFERTA_VERSION: TUB-2026-v1
+  depends_on:
+    topicos:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    postgres-init:
+      condition: service_completed_successfully
+
 services:
+
   kafka-init:
     image: apache/kafka:3.9.1
     user: "0:0"
@@ -47,14 +66,6 @@ services:
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --partitions 1 --replication-factor 1 --topic "analise.$$nome"
         done
 
-  b1:
-    build: .
-    environment:
-      BROKERS: kafka:29092
-    depends_on:
-      topicos:
-        condition: service_completed_successfully
-
   postgres:
     image: postgres:17
     ports:
@@ -70,6 +81,62 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  postgres-init:
+    image: postgres:17
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: interlink_dev
+    volumes:
+      - ./src/main/resources/db/schema.sql:/schema.sql:ro
+    command:
+      - psql
+      - -h
+      - postgres
+      - -U
+      - interlink
+      - -d
+      - interlink
+      - -v
+      - ON_ERROR_STOP=1
+      - -f
+      - /schema.sql
+
+  pedido:
+    <<: *worker
+    profiles:
+      - cli
+    command: ["pedido", "exemplos/186-16/MSG01.json", "--publicar"]
+
+  b1:
+    <<: *worker
+    command: ["b1"]
+
+  b2:
+    <<: *worker
+    command: ["b2"]
+
+  b3:
+    <<: *worker
+    command: ["b3"]
+
+  b4:
+    <<: *worker
+    command: ["b4"]
+
+  persistencia:
+    <<: *worker
+    command: ["persistencia"]
+
+  publicador-rejeitados:
+    <<: *worker
+    command: ["publicador-rejeitados"]
+
+  diagnostico-rejeitados:
+    <<: *worker
+    command: ["diagnostico-rejeitados"]
 
 volumes:
   kafka-data:

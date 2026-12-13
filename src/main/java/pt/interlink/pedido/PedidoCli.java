@@ -9,9 +9,12 @@ import org.apache.camel.impl.DefaultCamelContext;
 
 import pt.interlink.mensagens.EnvelopeMensagem;
 import pt.interlink.mensagens.MensagemJson;
+import pt.interlink.persistencia.ConfiguracaoPostgres;
+import pt.interlink.persistencia.RepositorioPipelinePostgres;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -91,6 +94,7 @@ public final class PedidoCli {
                     );
 
             if (publicar) {
+                registarAnalisePendente(mensagem);
                 publicarMensagem(mensagem);
             }
 
@@ -107,6 +111,31 @@ public final class PedidoCli {
 
             System.exit(1);
         }
+    }
+
+    /**
+     * Regista a análise no PostgreSQL com o estado Pendente
+     * antes da publicação da MSG01 no Kafka.
+     */
+    private static void registarAnalisePendente(
+            EnvelopeMensagem mensagem
+    ) {
+
+        ConfiguracaoPostgres configuracao =
+                ConfiguracaoPostgres.deAmbiente();
+
+        RepositorioPipelinePostgres repositorio =
+                new RepositorioPipelinePostgres(configuracao);
+
+        repositorio.registarAnalisePendente(
+                mensagem,
+                Instant.now()
+        );
+
+        System.err.println(
+                "Análise registada com estado Pendente: "
+                        + mensagem.analysisId()
+        );
     }
 
     /**

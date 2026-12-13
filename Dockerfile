@@ -16,6 +16,7 @@ WORKDIR /app
 COPY --from=build /app/target/classes classes
 COPY --from=build /app/target/dependency lib
 COPY --from=build /app/dados dados
+COPY --from=build /app/exemplos exemplos
 
 ENTRYPOINT ["java", "-cp", "classes:lib/*", "pt.interlink.Pipeline"]
 

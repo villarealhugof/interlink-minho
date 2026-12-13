@@ -1,0 +1,247 @@
+package pt.interlink;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+import pt.interlink.avaliacao.AvaliadorTransbordosB3;
+import pt.interlink.avaliacao.RotaAvaliacaoB3;
+
+import pt.interlink.classificacao.ClassificadorTransbordosB4;
+import pt.interlink.classificacao.RotaClassificacaoB4;
+
+import pt.interlink.pedido.PedidoCli;
+
+import pt.interlink.persistencia.ConfiguracaoPostgres;
+import pt.interlink.persistencia.RepositorioPipelinePostgres;
+import pt.interlink.persistencia.ProcessadorPersistenciaComp06;
+import pt.interlink.persistencia.RotaPersistenciaComp06;
+
+import pt.interlink.pesquisa.PesquisadorAlternativasB2;
+import pt.interlink.pesquisa.RotaPesquisaB2;
+
+import pt.interlink.rejeitados.ConsumidorDiagnosticoRejeitados;
+import pt.interlink.rejeitados.RotaDiagnosticoRejeitados;
+import pt.interlink.rejeitados.RotaPublicacaoRejeitados;
+
+import pt.interlink.selecao.SeletorServicosB1;
+import pt.interlink.selecao.RotaSelecaoB1;
+
+import pt.interlink.suporte.RepositorioOfertaGtfs;
+import pt.interlink.suporte.RepositorioCriterios;
+import pt.interlink.suporte.RepositorioGeografiaPedonal;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+
+/**
+ * Ponto de entrada dos componentes do Pipeline B.
+ *
+ * Permite executar cada componente num contentor Docker
+ * independente, reutilizando a mesma imagem Java.
+ */
+public final class Pipeline {
+
+    private Pipeline() {
+    }
+
+    public static void main(String[] args) throws Exception {
+
+        String componente = args.length > 0
+                ? args[0].toLowerCase(Locale.ROOT)
+                : "b1";
+
+        // COMP01: execução pontual da submissão de pedidos.
+        if ("pedido".equals(componente)) {
+            PedidoCli.main(
+                    Arrays.copyOfRange(args, 1, args.length)
+            );
+            return;
+        }
+
+        String brokers = ambiente(
+                "BROKERS", "localhost:9092"
+        );
+
+        Path dados = Path.of(
+                ambiente("DADOS_DIR", "dados")
+        );
+
+        String ofertaVersion = ambiente(
+                "OFERTA_VERSION", "TUB-2026-v1"
+        );
+
+        RepositorioPipelinePostgres repositorio =
+                new RepositorioPipelinePostgres(
+                        ConfiguracaoPostgres.deAmbiente()
+                );
+
+        RouteBuilder rota = switch (componente) {
+
+            case "b1" -> {
+
+                RepositorioOfertaGtfs oferta =
+                        RepositorioOfertaGtfs.carregarDePasta(
+                                dados.resolve("map"),
+                                ofertaVersion
+                        );
+
+                SeletorServicosB1 seletor =
+                        new SeletorServicosB1(oferta);
+
+                yield RotaSelecaoB1.criarParaKafka(
+                        brokers,
+                        seletor
+                );
+            }
+
+            case "b2" -> {
+
+                PesquisadorAlternativasB2 pesquisador =
+                        new PesquisadorAlternativasB2();
+
+                yield RotaPesquisaB2.criarParaKafka(
+                        brokers,
+                        pesquisador,
+                        repositorio
+                );
+            }
+
+            case "b3" -> {
+
+                RepositorioCriterios criterios =
+                        RepositorioCriterios.carregarDeFicheiro(
+                                dados.resolve("criterios.json")
+                        );
+
+                RepositorioGeografiaPedonal geografia =
+                        RepositorioGeografiaPedonal.carregarDeFicheiro(
+                                dados.resolve("geografia_pedonal.json")
+                        );
+
+                AvaliadorTransbordosB3 avaliador =
+                        new AvaliadorTransbordosB3(
+                                criterios,
+                                geografia
+                        );
+
+                yield RotaAvaliacaoB3.criarParaKafka(
+                        brokers,
+                        avaliador,
+                        repositorio
+                );
+            }
+
+            case "b4" -> {
+
+                RepositorioCriterios criterios =
+                        RepositorioCriterios.carregarDeFicheiro(
+                                dados.resolve("criterios.json")
+                        );
+
+                ClassificadorTransbordosB4 classificador =
+                        new ClassificadorTransbordosB4(
+                                criterios
+                        );
+
+                yield RotaClassificacaoB4.criarParaKafka(
+                        brokers,
+                        classificador,
+                        repositorio
+                );
+            }
+
+            case "persistencia" -> {
+
+                ProcessadorPersistenciaComp06 processador =
+                        new ProcessadorPersistenciaComp06(
+                                repositorio
+                        );
+
+                yield RotaPersistenciaComp06.criarParaKafka(
+                        brokers,
+                        processador
+                );
+            }
+
+            case "publicador-rejeitados" ->
+                    RotaPublicacaoRejeitados.criarParaKafkaComTimer(
+                            brokers,
+                            repositorio
+                    );
+
+            case "diagnostico-rejeitados" -> {
+
+                ConsumidorDiagnosticoRejeitados consumidor =
+                        new ConsumidorDiagnosticoRejeitados(
+                                repositorio
+                        );
+
+                yield RotaDiagnosticoRejeitados.criarParaKafka(
+                        brokers,
+                        consumidor
+                );
+            }
+
+            default -> throw new IllegalArgumentException(
+                    "Componente desconhecido: " + componente
+            );
+        };
+
+        CamelContext contexto = new DefaultCamelContext();
+
+        CountDownLatch terminar = new CountDownLatch(1);
+
+        Runtime.getRuntime().addShutdownHook(
+                new Thread(() -> {
+                    try {
+                        contexto.stop();
+                    } catch (Exception e) {
+                        System.err.println(
+                                "Erro ao terminar o componente: "
+                                        + e.getMessage()
+                        );
+                    } finally {
+                        terminar.countDown();
+                    }
+                })
+        );
+
+        try {
+
+            contexto.addRoutes(rota);
+            contexto.start();
+
+            System.out.println(
+                    "Componente iniciado: " + componente
+            );
+
+            System.out.println(
+                    "Kafka brokers: " + brokers
+            );
+
+            terminar.await();
+
+        } finally {
+            contexto.stop();
+        }
+    }
+
+    /**
+     * Obtém uma variável de ambiente ou utiliza
+     * o valor por omissão quando não está definida.
+     */
+    private static String ambiente(
+            String nome,
+            String valorPadrao
+    ) {
+
+        String valor = System.getenv(nome);
+
+        return valor == null || valor.isBlank()
+                ? valorPadrao
+                : valor;
+    }
+}

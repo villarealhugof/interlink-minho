@@ -401,8 +401,8 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
             );
         }
 
-        // 6. Verificar dependência de etapas anteriores (T06: fora de ordem dentro do prazo)
-        if (analise.estado() != EstadoAnalise.A_PERSISTIR && analise.ultimaSequencia() < 4) {
+        // 6. Verificar dependência de etapas anteriores (T06: exige conclusão de B4 -> A persistir / seq 5)
+        if (analise.estado() != EstadoAnalise.A_PERSISTIR && analise.ultimaSequencia() < 5) {
             return new ResultadoPersistenciaComp06(
                     DecisaoPersistencia.FORA_DE_ORDEM_AGUARDAR,
                     analysisId,

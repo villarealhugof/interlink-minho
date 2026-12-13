@@ -1,7 +1,10 @@
 package pt.interlink.persistencia;
 
+import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
+import pt.interlink.persistencia.ResultadoPersistenciaComp06.DecisaoPersistencia;
 import pt.interlink.rejeitados.OrigemMensagem;
 
 import java.util.Objects;
@@ -11,14 +14,21 @@ import java.util.Objects;
  *
  * <p>Consome mensagens {@code MSG05} do tópico {@code analise.resultados-classificados},
  * extrai os metadados de entrega ({@code topic}, {@code partition}, {@code offset}) e
- * delega o processamento transacional em {@link ProcessadorPersistenciaComp06}. O consumo
- * em Kafka só é confirmado depois do commit da transação em PostgreSQL.</p>
+ * delega o processamento transacional em {@link ProcessadorPersistenciaComp06}.</p>
+ *
+ * <p>Utiliza confirmação manual de offset Kafka ({@link KafkaManualCommit}):
+ * quando recebe {@link DecisaoPersistencia#FORA_DE_ORDEM_AGUARDAR} (ex.: {@code MSG05}
+ * recebida antes da conclusão de B4 dentro de {@code deadlineAt}, cenário T06), lança
+ * exceção sem confirmar o offset para permitir reentrega controlada; nos restantes casos,
+ * só confirma o consumo depois do commit da transação em PostgreSQL.</p>
  */
 public class RotaPersistenciaComp06 extends RouteBuilder {
 
     public static final String ROUTE_ID = "rota-comp06-persistencia";
     public static final String TOPICO_ENTRADA = ProcessadorPersistenciaComp06.TOPICO_ENTRADA;
     public static final String GRUPO_CONSUMIDOR = "interlink-comp06-persistencia";
+
+    private static final String PROP_COMMIT = "comp06.commitKafka";
 
     private final String uriEntrada;
     private final String uriConfirmacao;
@@ -64,6 +74,8 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
                 + "?brokers=" + brokers
                 + "&groupId=" + grupo
                 + "&autoOffsetReset=earliest"
+                + "&autoCommitEnable=false"
+                + "&allowManualCommit=true"
                 + "&breakOnFirstError=true";
         return new RotaPersistenciaComp06(entrada, uriConfirmacao, processador);
     }
@@ -73,6 +85,12 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
         var definicao = from(uriEntrada)
                 .routeId(ROUTE_ID)
                 .process(exchange -> {
+                    KafkaManualCommit commit = exchange.getMessage()
+                            .getHeader(KafkaConstants.MANUAL_COMMIT, KafkaManualCommit.class);
+                    if (commit != null) {
+                        exchange.setProperty(PROP_COMMIT, commit);
+                    }
+
                     String msg05Json = exchange.getMessage().getBody(String.class);
 
                     String topico = exchange.getMessage().getHeader(KafkaConstants.TOPIC, String.class);
@@ -85,11 +103,25 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
                     OrigemMensagem origem = new OrigemMensagem(topico, particao, offset);
                     ResultadoPersistenciaComp06 resultado = processador.processarJson(msg05Json, origem);
 
+                    if (resultado.decisao() == DecisaoPersistencia.FORA_DE_ORDEM_AGUARDAR) {
+                        // Não confirmar o consumo: aguardar conclusão de B4 até deadlineAt (T06)
+                        throw new IllegalStateException(resultado.detalhe());
+                    }
+
                     exchange.getMessage().setBody(resultado);
                 });
 
         if (uriConfirmacao != null && !uriConfirmacao.isBlank()) {
-            definicao.to(uriConfirmacao);
+            definicao = definicao.to(uriConfirmacao);
+        }
+
+        definicao.process(this::confirmarConsumo);
+    }
+
+    private void confirmarConsumo(Exchange exchange) {
+        KafkaManualCommit commit = exchange.getProperty(PROP_COMMIT, KafkaManualCommit.class);
+        if (commit != null) {
+            commit.commit();
         }
     }
 }

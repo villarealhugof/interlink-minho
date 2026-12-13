@@ -1,8 +1,10 @@
 package pt.interlink.persistencia;
 
 import org.apache.camel.CamelContext;
+import org.apache.camel.CamelExecutionException;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
 import org.apache.camel.component.mock.MockEndpoint;
 import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -194,5 +197,72 @@ class PersistenciaComp06Test {
             assertEquals(EstadoAnalise.CONCLUIDA, repo.obterAnalise("ANA-001").orElseThrow().estado());
             assertEquals(1, repo.contarResultados("ANA-001"));
         }
+    }
+
+    @Test
+    @DisplayName("T06 (guarda < 5 e commit manual): MSG05 recebida após B3 (seq=4) mas antes de B4 não faz commit; reentrega após B4 conclui")
+    void t06ForaDeOrdemAntesDeB4NaoConfirmaOffsetEConcluiNaReentrega() throws Exception {
+        EnvelopeMensagem msg01 = MensagemJson.ler(Files.readString(Path.of("exemplos/186-16/MSG01.json")));
+        String msg05Json = Files.readString(Path.of("exemplos/186-16/MSG05.json"));
+
+        RepositorioPipelineMemoria repo = new RepositorioPipelineMemoria();
+        Instant t0 = Instant.parse("2026-11-25T12:00:00Z");
+
+        // Avança até B3 (ultima_sequencia = 4, estado = Em processamento; B4 ainda NÃO concluiu)
+        repo.registarAnalisePendente(msg01, t0);
+        repo.registarConclusaoEtapa(EtapaPipeline.COMP02_B1, "ANA-001", "MSG-001", t0.plusSeconds(1));
+        repo.registarConclusaoEtapa(EtapaPipeline.COMP03_B2, "ANA-001", "MSG-002", t0.plusSeconds(2));
+        repo.registarConclusaoEtapa(EtapaPipeline.COMP04_B3, "ANA-001", "MSG-003", t0.plusSeconds(3));
+        assertEquals(4, repo.obterAnalise("ANA-001").orElseThrow().ultimaSequencia());
+        assertEquals(EstadoAnalise.EM_PROCESSAMENTO, repo.obterAnalise("ANA-001").orElseThrow().estado());
+
+        ProcessadorPersistenciaComp06 comp06 = new ProcessadorPersistenciaComp06(
+                repo, Clock.fixed(t0.plusSeconds(10), ZoneOffset.UTC)
+        );
+
+        AtomicInteger commitsEfetuados = new AtomicInteger(0);
+        KafkaManualCommit commitSimulado = commitsEfetuados::incrementAndGet;
+
+        try (CamelContext context = new DefaultCamelContext()) {
+            context.addRoutes(new RotaPersistenciaComp06("direct:msg05", "mock:confirmacao", comp06));
+            context.start();
+
+            MockEndpoint confirmacao = context.getEndpoint("mock:confirmacao", MockEndpoint.class);
+            try (ProducerTemplate producer = context.createProducerTemplate()) {
+                // 1.ª tentativa: B4 ainda não terminou -> FORA_DE_ORDEM_AGUARDAR -> lança exceção sem commit
+                CamelExecutionException erro = assertThrows(
+                        CamelExecutionException.class,
+                        () -> producer.sendBodyAndHeaders("direct:msg05", msg05Json, Map.of(
+                                KafkaConstants.TOPIC, "analise.resultados-classificados",
+                                KafkaConstants.PARTITION, 0,
+                                KafkaConstants.OFFSET, 15L,
+                                KafkaConstants.MANUAL_COMMIT, commitSimulado
+                        ))
+                );
+                assertInstanceOf(IllegalStateException.class, erro.getCause());
+                assertEquals(0, commitsEfetuados.get(), "Offset Kafka NÃO pode ser confirmado em FORA_DE_ORDEM_AGUARDAR");
+                assertEquals(0, repo.contarResultados("ANA-001"));
+                assertEquals(0, confirmacao.getReceivedCounter());
+
+                // 2. B4 conclui entretanto (estado -> A persistir, ultima_sequencia -> 5)
+                assertTrue(repo.registarConclusaoEtapa(EtapaPipeline.COMP05_B4, "ANA-001", "MSG-004", t0.plusSeconds(11)));
+                assertEquals(EstadoAnalise.A_PERSISTIR, repo.obterAnalise("ANA-001").orElseThrow().estado());
+                assertEquals(5, repo.obterAnalise("ANA-001").orElseThrow().ultimaSequencia());
+
+                // 3. Reentrega da mesma MSG05: agora persiste e confirma o offset Kafka
+                confirmacao.expectedMessageCount(1);
+                producer.sendBodyAndHeaders("direct:msg05", msg05Json, Map.of(
+                        KafkaConstants.TOPIC, "analise.resultados-classificados",
+                        KafkaConstants.PARTITION, 0,
+                        KafkaConstants.OFFSET, 15L,
+                        KafkaConstants.MANUAL_COMMIT, commitSimulado
+                ));
+                confirmacao.assertIsSatisfied();
+            }
+        }
+
+        assertEquals(1, commitsEfetuados.get(), "Offset Kafka deve ser confirmado após commit da transação");
+        assertEquals(EstadoAnalise.CONCLUIDA, repo.obterAnalise("ANA-001").orElseThrow().estado());
+        assertEquals(1, repo.contarResultados("ANA-001"));
     }
 }

@@ -475,8 +475,8 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                 );
             }
 
-            // 6. Verificar ordem das etapas (T06)
-            if (analise.estado() != EstadoAnalise.A_PERSISTIR && analise.ultimaSequencia() < 4) {
+            // 6. Verificar ordem das etapas (T06: exige conclusão de B4 -> A persistir / seq 5)
+            if (analise.estado() != EstadoAnalise.A_PERSISTIR && analise.ultimaSequencia() < 5) {
                 return new ResultadoPersistenciaComp06(
                         DecisaoPersistencia.FORA_DE_ORDEM_AGUARDAR,
                         analysisId,

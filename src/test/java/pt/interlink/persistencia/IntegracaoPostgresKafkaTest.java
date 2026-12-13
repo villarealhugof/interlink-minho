@@ -142,6 +142,29 @@ class IntegracaoPostgresKafkaTest {
         assertEquals(EstadoAnalise.FALHADA, repoPostgres.obterAnalise("ANA-OUTRA").orElseThrow().estado());
         assertEquals(EstadoAnalise.CONCLUIDA, repoPostgres.obterAnalise("ANA-001").orElseThrow().estado());
         assertEquals(1, repoPostgres.contarResultados("ANA-001"));
+
+        // T06 no PostgreSQL: guarda < 5 rejeita MSG05 enquanto análise está apenas em seq=4 (B3 concluído, B4 pendente)
+        EnvelopeMensagem msg01T06 = new EnvelopeMensagem(
+                "MSG-T06-01", "ANA-T06", msg01.timestamp(), 1, null,
+                msg01.deadlineAt(), msg01.schemaVersion(), msg01.ofertaVersion(),
+                msg01.criteriosVersion(), msg01.payload()
+        );
+        repoPostgres.registarAnalisePendente(msg01T06, t0);
+        assertTrue(repoPostgres.registarConclusaoEtapa(EtapaPipeline.COMP02_B1, "ANA-T06", "MSG-T06-01", t0.plusSeconds(1)));
+        assertTrue(repoPostgres.registarConclusaoEtapa(EtapaPipeline.COMP03_B2, "ANA-T06", "MSG-T06-02", t0.plusSeconds(2)));
+        assertTrue(repoPostgres.registarConclusaoEtapa(EtapaPipeline.COMP04_B3, "ANA-T06", "MSG-T06-03", t0.plusSeconds(3)));
+
+        ObjectNode msg05T06 = (ObjectNode) MAPPER.readTree(msg05Json);
+        msg05T06.put("analysisId", "ANA-T06");
+        msg05T06.put("messageId", "MSG-T06-05");
+        ResultadoPersistenciaComp06 antesB4 = comp06.processarJson(MAPPER.writeValueAsString(msg05T06), origem);
+        assertEquals(DecisaoPersistencia.FORA_DE_ORDEM_AGUARDAR, antesB4.decisao());
+        assertEquals(0, repoPostgres.contarResultados("ANA-T06"));
+
+        assertTrue(repoPostgres.registarConclusaoEtapa(EtapaPipeline.COMP05_B4, "ANA-T06", "MSG-T06-04", t0.plusSeconds(4)));
+        ResultadoPersistenciaComp06 aposB4 = comp06.processarJson(MAPPER.writeValueAsString(msg05T06), origem);
+        assertEquals(DecisaoPersistencia.CONCLUIDA_PERSISTIDA, aposB4.decisao());
+        assertEquals(1, repoPostgres.contarResultados("ANA-T06"));
     }
 
     @Test
@@ -181,39 +204,35 @@ class IntegracaoPostgresKafkaTest {
         assertThrows(RuntimeException.class, publicadorFalha::publicarPendentes);
         assertEquals(1, repoPostgres.listarOcorrenciasPendentes().size());
 
-        // 3. Reinício: nova instância de RepositorioPipelinePostgres + PublicadorRejeitados publica em Kafka real
+        // 3. Reinício: nova instância de RepositorioPipelinePostgres + rota timer: publica automaticamente em Kafka real
         RepositorioPipelinePostgres repoAposReinicio = new RepositorioPipelinePostgres(configPostgres);
         ConsumidorDiagnosticoRejeitados consumidor = new ConsumidorDiagnosticoRejeitados(repoAposReinicio, relogioExpirado);
         String grupoUnico = "test-diag-" + UUID.randomUUID();
 
         try (CamelContext context = new DefaultCamelContext()) {
-            context.addRoutes(RotaPublicacaoRejeitados.criarParaKafka(BROKER));
+            context.addRoutes(RotaPublicacaoRejeitados.criarParaKafkaComTimer(
+                    BROKER, repoAposReinicio, 200L, relogioExpirado
+            ));
             context.addRoutes(RotaDiagnosticoRejeitados.criarParaKafka(BROKER, grupoUnico, "mock:diag", consumidor));
             context.start();
 
-            try (ProducerTemplate producer = context.createProducerTemplate()) {
-                PublicadorRejeitados publicadorRecuperado = new PublicadorRejeitados(
-                        repoAposReinicio,
-                        PublicadorRejeitados.enviadorCamel(producer, RotaPublicacaoRejeitados.URI_ENVIO_DIRETO),
-                        relogioExpirado
-                );
-                assertEquals(1, publicadorRecuperado.publicarPendentes());
-                assertTrue(repoAposReinicio.listarOcorrenciasPendentes().isEmpty());
-
-                // Aguardar consumo real do tópico Kafka analise.rejeitados e commit no PostgreSQL (máx. 20 s)
-                long limite = System.currentTimeMillis() + 20_000;
-                while (repoAposReinicio.obterDiagnostico(errorId).isEmpty()
-                        && System.currentTimeMillis() < limite) {
-                    Thread.sleep(250);
-                }
-
-                // Reentregar a mesma ocorrência no consumidor para confirmar unicidade no Postgres
-                OcorrenciaRejeicao mesma = repoAposReinicio.obterDiagnostico(errorId)
-                        .orElseThrow(() -> new AssertionError(
-                                "Ocorrência " + errorId + " não chegou a diagnostico_rejeitados via Kafka"))
-                        .ocorrencia();
-                assertFalse(consumidor.registar(mesma), "Segunda inserção com mesmo errorId deve ser ignorada");
+            // Aguardar publicação automática pela rota timer: + consumo em analise.rejeitados e commit no PostgreSQL
+            long limite = System.currentTimeMillis() + 20_000;
+            while ((repoAposReinicio.obterDiagnostico(errorId).isEmpty()
+                    || !repoAposReinicio.listarOcorrenciasPendentes().isEmpty())
+                    && System.currentTimeMillis() < limite) {
+                Thread.sleep(250);
             }
+
+            assertTrue(repoAposReinicio.listarOcorrenciasPendentes().isEmpty(),
+                    "Rota timer deve publicar automaticamente a ocorrência pendente após reinício");
+
+            // Reentregar a mesma ocorrência no consumidor para confirmar unicidade no Postgres
+            OcorrenciaRejeicao mesma = repoAposReinicio.obterDiagnostico(errorId)
+                    .orElseThrow(() -> new AssertionError(
+                            "Ocorrência " + errorId + " não chegou a diagnostico_rejeitados via Kafka"))
+                    .ocorrencia();
+            assertFalse(consumidor.registar(mesma), "Segunda inserção com mesmo errorId deve ser ignorada");
         }
 
         assertEquals(1, repoPostgres.contarDiagnosticos(errorId));

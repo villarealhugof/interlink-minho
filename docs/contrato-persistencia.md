@@ -117,5 +117,6 @@ Segue exatamente as secções 5.2 e 5.3 do documento M3:
 ```
 
 - **Chave Kafka:** `analysisId` quando legível; `errorId` quando o envelope estiver danificado.
-- **Publicador recuperável:** `PublicadorRejeitados` lê `ocorrencias_pendentes` com `estado_publicacao = 'PENDENTE'`, publica em `analise.rejeitados` e só marca `PUBLICADA` após confirmação.
+- **Publicador recuperável:** `PublicadorRejeitados` lê `ocorrencias_pendentes` com `estado_publicacao = 'PENDENTE'`, publica em `analise.rejeitados` (`synchronous=true`) e só marca `PUBLICADA` após confirmação. Em runtime, `RotaPublicacaoRejeitados.criarParaKafkaComTimer(brokers, repo)` ativa automaticamente a rota periódica `timer:outbox-rejeitados` (`ROUTE_ID_TIMER`) para retomar e publicar pendentes no arranque e em cada ciclo.
+- **Confirmação manual em `COMP06`:** `RotaPersistenciaComp06` usa `autoCommitEnable=false&allowManualCommit=true&breakOnFirstError=true`, exigindo conclusão prévia de B4 (`A persistir` / `ultima_sequencia >= 5`). Se receber `FORA_DE_ORDEM_AGUARDAR` (T06), lança exceção sem confirmar o offset Kafka para permitir reentrega controlada; nos restantes casos só confirma o offset após commit da transação em PostgreSQL.
 - **Consumidor de diagnóstico:** `ConsumidorDiagnosticoRejeitados` grava em `diagnostico_rejeitados` com idempotência por `errorId`.

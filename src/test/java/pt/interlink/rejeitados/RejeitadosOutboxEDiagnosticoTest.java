@@ -19,7 +19,10 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -171,6 +174,116 @@ class RejeitadosOutboxEDiagnosticoTest {
 
             mock.assertIsSatisfied();
             assertEquals("ERR-BAD-99", mock.getExchanges().getFirst().getMessage().getHeader(KafkaConstants.KEY, String.class));
+        }
+    }
+
+    @Test
+    @DisplayName("Rota timer: publica automaticamente ocorrências pendentes em runtime (chaves analysisId e errorId)")
+    void rotaTimerPublicaPendentesAutomaticamenteEmRuntime() throws Exception {
+        AtomicInteger seqErro = new AtomicInteger(1);
+        RepositorioPipelineMemoria repo = new RepositorioPipelineMemoria(() -> "ERR-TMR-" + seqErro.getAndIncrement());
+        Clock relogio = Clock.fixed(Instant.parse("2026-11-25T12:01:02Z"), ZoneOffset.UTC);
+
+        // 1. Ocorrência com analysisId legível (chave Kafka = ANA-001)
+        String msg05Json = Files.readString(Path.of("exemplos/186-16/MSG05.json"));
+        new ProcessadorPersistenciaComp06(repo, relogio)
+                .processarJson(msg05Json, new OrigemMensagem("analise.resultados-classificados", 0, 42L));
+
+        // 2. Envelope danificado sem analysisId (chave Kafka = ERR-TMR-2)
+        repo.registarEnvelopeDanificado(
+                "COMP06",
+                "JSON inválido",
+                new OrigemMensagem("analise.resultados-classificados", 0, 43L),
+                relogio.instant()
+        );
+        assertEquals(2, repo.listarOcorrenciasPendentes().size());
+
+        try (CamelContext context = new DefaultCamelContext()) {
+            context.addRoutes(new RotaPublicacaoRejeitados(
+                    RotaPublicacaoRejeitados.URI_ENVIO_DIRETO,
+                    "mock:rejeitados-timer",
+                    repo,
+                    0L,
+                    100L,
+                    relogio
+            ));
+            context.start();
+
+            assertNotNull(context.getRoute(RotaPublicacaoRejeitados.ROUTE_ID));
+            assertNotNull(context.getRoute(RotaPublicacaoRejeitados.ROUTE_ID_TIMER));
+
+            MockEndpoint mock = context.getEndpoint("mock:rejeitados-timer", MockEndpoint.class);
+            mock.expectedMessageCount(2);
+            mock.setResultWaitTime(TimeUnit.SECONDS.toMillis(5));
+            mock.assertIsSatisfied();
+
+            // Aguardar o fecho do ciclo do timer que marca as ocorrências como PUBLICADA
+            long limite = System.currentTimeMillis() + 3_000;
+            while (!repo.listarOcorrenciasPendentes().isEmpty() && System.currentTimeMillis() < limite) {
+                Thread.sleep(50);
+            }
+
+            assertTrue(repo.listarOcorrenciasPendentes().isEmpty(),
+                    "A rota timer deve marcar todas as pendentes como PUBLICADA após envio");
+
+            List<String> chaves = mock.getExchanges().stream()
+                    .map(ex -> ex.getMessage().getHeader(KafkaConstants.KEY, String.class))
+                    .toList();
+            assertEquals(List.of("ANA-001", "ERR-TMR-2"), chaves);
+        }
+    }
+
+    @Test
+    @DisplayName("Rota timer: se o primeiro ciclo falhar, mantém PENDENTE e recupera automaticamente no ciclo seguinte")
+    void rotaTimerRecuperaAutomaticamenteAposFalhaTransitoria() throws Exception {
+        RepositorioPipelineMemoria repo = new RepositorioPipelineMemoria(() -> "ERR-RETRY-01");
+        Clock relogio = Clock.fixed(Instant.parse("2026-11-25T12:01:02Z"), ZoneOffset.UTC);
+
+        repo.registarEnvelopeDanificado(
+                "COMP06",
+                "Envelope truncado",
+                new OrigemMensagem("analise.resultados-classificados", 0, 77L),
+                relogio.instant()
+        );
+
+        AtomicBoolean falharPrimeiraVez = new AtomicBoolean(true);
+
+        try (CamelContext context = new DefaultCamelContext()) {
+            context.addRoutes(new org.apache.camel.builder.RouteBuilder() {
+                @Override
+                public void configure() {
+                    from("direct:destino-instavel")
+                            .process(ex -> {
+                                if (falharPrimeiraVez.compareAndSet(true, false)) {
+                                    throw new IllegalStateException("Falha transitória simulada no broker");
+                                }
+                            })
+                            .to("mock:rejeitados-recuperados");
+                }
+            });
+            context.addRoutes(new RotaPublicacaoRejeitados(
+                    RotaPublicacaoRejeitados.URI_ENVIO_DIRETO,
+                    "direct:destino-instavel",
+                    repo,
+                    0L,
+                    120L,
+                    relogio
+            ));
+            context.start();
+
+            MockEndpoint mock = context.getEndpoint("mock:rejeitados-recuperados", MockEndpoint.class);
+            mock.expectedMessageCount(1);
+            mock.setResultWaitTime(TimeUnit.SECONDS.toMillis(5));
+            mock.assertIsSatisfied();
+
+            long limite = System.currentTimeMillis() + 3_000;
+            while (!repo.listarOcorrenciasPendentes().isEmpty() && System.currentTimeMillis() < limite) {
+                Thread.sleep(50);
+            }
+
+            assertTrue(repo.listarOcorrenciasPendentes().isEmpty());
+            assertEquals("ERR-RETRY-01",
+                    mock.getExchanges().getFirst().getMessage().getHeader(KafkaConstants.KEY, String.class));
         }
     }
 }

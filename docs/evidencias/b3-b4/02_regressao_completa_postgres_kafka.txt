@@ -1,0 +1,191 @@
+
+--- Suite: pt.interlink.persistencia.ContratoEstadoPipelineTest ---
+  [SUCCESSFUL] T06: Mensagem fora de ordem aguarda dependência; sequência impossível vai para rejeitados
+  [SUCCESSFUL] T01: Fluxo nominal COMP01 -> B1 -> B2 -> B3 -> B4 -> COMP06 evolui por todos os estados oficiais
+  [SUCCESSFUL] T07 e T08: Análises simultâneas são independentes e falha numa análise preserva resultados anteriores
+  [SUCCESSFUL] T04 e T05 em filtro intermédio: atraso dentro do prazo prossegue; após deadlineAt expira com PRAZO_EXPIRADO
+  [SUCCESSFUL] T02: Reentrega de MSG02 em B2 é reconhecida como duplicada sem efeitos adicionais
+
+--- Suite: pt.interlink.realtime.LeitorGtfsRealtimeTest ---
+  [SUCCESSFUL] pesquisaViagemPorIdentificador()
+  [SUCCESSFUL] rejeitaFicheiroInexistente()
+  [SUCCESSFUL] leSetentaAtualizacoesDeViagem()
+  [SUCCESSFUL] preservaTimestampOriginal()
+  [SUCCESSFUL] rejeitaFicheiroInvalido()
+  [SUCCESSFUL] converteTimestampParaHoraLocal()
+  [SUCCESSFUL] leVersaoGtfsRealtime()
+  [SUCCESSFUL] preservaDataDeServico()
+  [SUCCESSFUL] preservaOrigemDaCaptura()
+  [SUCCESSFUL] preservaPrevisoesAusentesEAtrasoZero()
+  [SUCCESSFUL] encontraDozeOcorrenciasNaParagem275()
+  [SUCCESSFUL] pesquisaParagemDentroDaViagem()
+  [SUCCESSFUL] convertePrevisoesSemAlterarInstante()
+  [SUCCESSFUL] preservaEstadosOperacionais()
+
+--- Suite: pt.interlink.pesquisa.RotaPesquisaB2Test ---
+  [SUCCESSFUL] naoDeveConcluirEtapaSePublicacaoFalhar()
+  [SUCCESSFUL] naoDeveRepublicarMensagemDuplicada()
+  [SUCCESSFUL] devePublicarMsg03ComChaveAnalysisId()
+  [SUCCESSFUL] deveAguardarDependenciaAnterior()
+  [SUCCESSFUL] deveRegistarFalhaDefinitivaComPayloadInvalido()
+  [SUCCESSFUL] deveRegistarEnvelopeDanificado()
+  [SUCCESSFUL] deveRejeitarMensagemExpirada()
+
+--- Suite: pt.interlink.realtime.ReproducaoRealtimeCliTest ---
+  [SUCCESSFUL] apresentaResumoDaCaptura()
+  [SUCCESSFUL] consultaTodasAsParagensDaViagem()
+  [SUCCESSFUL] rejeitaArgumentoDesconhecido()
+  [SUCCESSFUL] consultaViagemEParagem()
+  [SUCCESSFUL] consultaTodasAsViagensNaParagem275()
+  [SUCCESSFUL] rejeitaFiltroDuplicado()
+  [SUCCESSFUL] trataViagemInexistente()
+  [SUCCESSFUL] rejeitaStopSemValor()
+  [SUCCESSFUL] rejeitaTripSemValor()
+
+--- Suite: pt.interlink.selecao.AmostraOutubroB1Test ---
+  [SUCCESSFUL] Amostra de outubro: serviços 1 e 9 ativos por exceção e B1 seleciona as 59 viagens compatíveis
+  [SUCCESSFUL] Pedido de outubro com a versão original TUB-2026-v1 é rejeitado pela amostra (versões não se misturam)
+  [SUCCESSFUL] Oferta original dados/map/ não cobre 2026-10-19: nenhum serviço ativo
+
+--- Suite: pt.interlink.selecao.RotaSelecaoB1Test ---
+  [SUCCESSFUL] A rota de B1 processa MSG01 -> MSG02 e publica com analysisId como chave Kafka
+
+--- Suite: pt.interlink.AvaliacaoEClassificacaoTest ---
+  [SUCCESSFUL] Lacuna de percurso pedonal entre paragens diferentes produz NAO_AVALIAVEL com justificação sem interromper o fluxo
+  [SUCCESSFUL] Par real de Braga em dados/geografia_pedonal.json (275 -> 1557, 99 s) é avaliado com fonte OSM-OSRM-foot
+  [SUCCESSFUL] Tempo disponível superior ao limiar (ex.: 1500 s > 1200 s) mantém VIAVEL e ativa esperaProlongada=true (RB04)
+  [SUCCESSFUL] Horários GTFS acima das 24:00:00 são calculados corretamente
+  [SUCCESSFUL] Percurso pedonal verificável entre paragens diferentes soma tempoMinimoSeg + tempoPedonalSeg sem dupla contabilização
+  [SUCCESSFUL] Tempo disponível inferior ao mínimo (ex.: 90 s < 120 s) produz INVIAVEL e esperaProlongada=false
+  [SUCCESSFUL] Caso de referência 186 -> 16: MSG03 -> B3 -> MSG04 -> B4 -> MSG05 coincide integralmente com os anexos
+
+--- Suite: pt.interlink.mensagens.MensagemJsonTest ---
+  [SUCCESSFUL] [1] MSG01.json
+  [SUCCESSFUL] [2] MSG02.json
+  [SUCCESSFUL] [3] MSG03.json
+  [SUCCESSFUL] [4] MSG04.json
+  [SUCCESSFUL] [5] MSG05.json
+
+--- Suite: pt.interlink.selecao.SeletorServicosB1Test ---
+  [SUCCESSFUL] Exclui 96_169: o serviço 2 (sábados) está inativo em 2026-06-15, mas é selecionado num sábado
+  [SUCCESSFUL] Envelope da MSG02 conserva analysisId, deadlineAt e versões, com novo messageId e causationId da MSG01
+  [SUCCESSFUL] Em 2026-06-15 (segunda-feira) seleciona 14_1 e 96_5 com as paragens de exemplos/186-16/MSG02.json
+  [SUCCESSFUL] Com a oferta completa dados/map/: 282 viagens em 2026-06-15 08:00-09:00, incluindo 14_1 e 96_5
+  [SUCCESSFUL] Reentrega da mesma MSG01 devolve a mesma MSG02 sem nova seleção (idempotência)
+  [SUCCESSFUL] Rejeita MSG01 que pede uma ofertaVersion diferente da carregada em COMP07
+
+--- Suite: pt.interlink.pedido.SubmissaoPedidoTest ---
+  [SUCCESSFUL] devePreservarVersoes()
+  [SUCCESSFUL] deveRejeitarVersoesInvalidas()
+  [SUCCESSFUL] deveRejeitarPedidoNulo()
+  [SUCCESSFUL] deveDefinirSequenciaInicial()
+  [SUCCESSFUL] deveDefinirTimestampCorreto()
+  [SUCCESSFUL] devePreservarParametrosDoPedido()
+  [SUCCESSFUL] deveGerarIdentificadoresValidos()
+  [SUCCESSFUL] deveGerarIdentificadoresUnicosPorSubmissao()
+  [SUCCESSFUL] deveDefinirPrazoDe60Segundos()
+  [SUCCESSFUL] devePermitirSerializacaoEDesserializacao()
+
+--- Suite: pt.interlink.persistencia.PersistenciaComp06Test ---
+  [SUCCESSFUL] Envelope danificado em COMP06 regista ocorrência pendente com chave Kafka igual a errorId
+  [SUCCESSFUL] Caso nominal MSG05.json: grava resultado único, consumo e estado Concluída em transação única
+  [SUCCESSFUL] T05: Prazo expirado em 'A persistir' marca Expirada, grava 0 resultados e cria ocorrência PRAZO_EXPIRADO
+  [SUCCESSFUL] T03: MSG05 repetida após conclusão preserva o resultado e o estado Concluída mesmo após deadlineAt
+  [SUCCESSFUL] Encadeamento Camel B3 -> B4 -> COMP06 persiste a MSG05 real produzida pelas rotas do Hugo
+
+--- Suite: pt.interlink.pesquisa.PesquisaOutubroB2Test ---
+  [SUCCESSFUL] deveEncontrarAlternativaRT01()
+  [SUCCESSFUL] deveEncontrarAlternativaRT03()
+
+--- Suite: pt.interlink.pedido.RotaSubmissaoPedidoTest ---
+  [SUCCESSFUL] rejeitaMensagemSemAnalysisId()
+  [SUCCESSFUL] rejeitaBrokerInvalido()
+  [SUCCESSFUL] rotaRegistadaNoCamel()
+  [SUCCESSFUL] chaveKafkaCorrespondeAoAnalysisId()
+  [SUCCESSFUL] conteudoDaMensagemPreservado()
+
+--- Suite: pt.interlink.pedido.PedidoAnaliseTest ---
+  [SUCCESSFUL] deveRejeitarHorasIguais()
+  [SUCCESSFUL] deveRejeitarHorasAusentes()
+  [SUCCESSFUL] deveRejeitarOrigemInvalida()
+  [SUCCESSFUL] deveAceitarPedidoValido()
+  [SUCCESSFUL] deveRejeitarDataAusente()
+  [SUCCESSFUL] deveRejeitarHoraFimAnteriorAoInicio()
+  [SUCCESSFUL] deveAceitarZeroTransbordos()
+  [SUCCESSFUL] deveRejeitarTransbordosNegativos()
+  [SUCCESSFUL] deveRejeitarDestinoInvalido()
+  [SUCCESSFUL] deveRejeitarOrigemIgualAoDestino()
+
+--- Suite: pt.interlink.pesquisa.PesquisadorAlternativasB2Test ---
+  [SUCCESSFUL] deveDeixarAvaliacaoDoTempoMinimoParaB3()
+  [SUCCESSFUL] deveSuportarHorariosSuperioresA24Horas()
+  [SUCCESSFUL] devePreservarEnvelopeDaMensagem()
+  [SUCCESSFUL] deveRejeitarLimiteNegativoDeTransbordos()
+  [SUCCESSFUL] deveRespeitarHoraFimDoPedido()
+  [SUCCESSFUL] deveDevolverListaVaziaSemLigacoes()
+  [SUCCESSFUL] deveEncontrarLigacaoComTransbordo()
+  [SUCCESSFUL] deveRespeitarMaximoDeZeroTransbordos()
+  [SUCCESSFUL] deveSerIdempotentePeranteMensagemRepetida()
+  [SUCCESSFUL] deveProduzirMsg03ConformeExemplo()
+  [SUCCESSFUL] deveEncontrarLigacaoDireta()
+  [SUCCESSFUL] deveRespeitarLimiteDeDoisTransbordos()
+  [SUCCESSFUL] naoDeveAceitarTransbordoComPartidaAnteriorAChegada()
+
+--- Suite: pt.interlink.ReavaliacaoRealtimeTest ---
+  [SUCCESSFUL] Integração B1 -> B2 -> B3 -> B4 -> COMP06 (RT03 real de 2026-10-19): par 85_27 -> 90_260 (12 -> 15) com -833 s
+  [SUCCESSFUL] Integração RT02 com captura .pb real: deteção automática de divergência (24_172) e viagem sem previsão (14_1) + COMP06
+  [SUCCESSFUL] RT01 (previsões disponíveis): 19_79 -> 87_534 na paragem 275 mantém-se VIAVEL (512 s planeados vs 604 s previstos)
+  [SUCCESSFUL] RT03b (intervalo negativo / perda de ligação): 85_27 -> 90_260 em 275 guarda -833 s e explica perda da ligação
+  [SUCCESSFUL] RT02b (correspondência ambígua com a oferta): preserva análise planeada e sinaliza ambiguidade
+  [SUCCESSFUL] Integração B1 -> B2 -> B3 -> B4 -> COMP06 (RT01 real de 2026-10-19): par 19_79 -> 87_534 (1423 -> 1829)
+  [SUCCESSFUL] RT03a (intervalo positivo insuficiente): 95_32 -> 40_130 em 275 passa de VIAVEL (+1237 s) para INVIAVEL (+88 s)
+  [SUCCESSFUL] RT02a (previsão em falta): preserva análise planeada e não apresenta horário planeado como previsão
+
+--- Suite: pt.interlink.rejeitados.RejeitadosOutboxEDiagnosticoTest ---
+  [SUCCESSFUL] Envelope danificado publica em analise.rejeitados com chave Kafka igual a errorId
+  [SUCCESSFUL] Recuperação após interrupção e reinício: ocorrência pendente acaba publicada e diagnóstico mantém 1 registo por errorId
+  [SUCCESSFUL] Contrato JSON de OcorrenciaRejeicao coincide integralmente com o exemplo da secção 5.3 do documento M3
+
+--- Suite: pt.interlink.IntegracaoPipelineCompletaB3B4Test ---
+  [SUCCESSFUL] Pipeline completa Camel (COMP01 -> B1 -> B2 -> B3 -> B4 -> COMP06) com ContratoEstadoPipeline
+  [SUCCESSFUL] Kafka 3.9.1 + PostgreSQL 17: B1 -> B2 -> B3 (com estado) -> B4 (com estado) -> COMP06 + Realtime Outubro
+  [SKIP] IntegracaoKafkaB2Test (Environment variable [INTERLINK_B2_KAFKA] does not exist)
+
+--- Suite: pt.interlink.RotasCamelB3B4Test ---
+  [SUCCESSFUL] Modo autónomo: as duas rotas Camel distintas processam MSG03 -> MSG04 -> MSG05 preservando analysisId como chave Kafka
+  [SUCCESSFUL] T05: Prazo expirado em B3 ou B4 marca análise Expirada, não publica e regista PRAZO_EXPIRADO na outbox
+  [SUCCESSFUL] T02: Reentrega de MSG03 em B3 e de MSG04 em B4 é ignorada sem republicar
+  [SUCCESSFUL] ContratoEstadoPipeline: B3 atualiza para 'Em processamento' (seq=4) e B4 atualiza para 'A persistir' (seq=5)
+  [SUCCESSFUL] T06 e T08: B3/B4 aguardam dependência anterior, tratam envelopes danificados e não concluem se a publicação falhar
+
+--- Suite: pt.interlink.pesquisa.IntegracaoB1B2B3Test ---
+  [SUCCESSFUL] deveIntegrarB1B2EB3ComOfertaReal()
+
+--- Suite: pt.interlink.persistencia.PersistenciaRealtimeComp06Test ---
+  [SUCCESSFUL] RT01: Persiste e reproduz integralmente horários planeados/previstos, intervalos, classificações e instante da captura
+  [SUCCESSFUL] RT03: Persiste e reproduz intervalo previsto negativo (-833 s) em 85_27 -> 90_260 (perda de ligação)
+  [SUCCESSFUL] RT02: Persiste falta de previsão e correspondência ambígua sem mascarar horários planeados como previsão
+
+--- Suite: pt.interlink.persistencia.IntegracaoPostgresKafkaTest ---
+  [SUCCESSFUL] PostgreSQL 17: Incremento 2 (RT01, RT02 e RT03 com intervalo negativo -833 s) com reprodutibilidade integral
+  [SUCCESSFUL] PostgreSQL 17: T01 (nominal), T03 (duplicação pós-prazo) e T08 (isolamento de falha)
+  [SUCCESSFUL] PostgreSQL 17 + Kafka 3.9.1: T05 (expiração) + Recuperação pós-reinício em analise.rejeitados + Diagnóstico idempotente
+  [SUCCESSFUL] PostgreSQL 17 + Kafka 3.9.1: Fluxo real B3 -> Kafka -> B4 -> Kafka -> COMP06 -> PostgreSQL
+
+--- Suite: pt.interlink.selecao.CorrespondenciaRealtimeTest ---
+  [SUCCESSFUL] Captura de 2026-10-19: 3 viagens ausentes, 8 com divergência de sequência e 59 compatíveis
+
+Test run finished after 70316 ms
+[        26 containers found      ]
+[         1 containers skipped    ]
+[        25 containers started    ]
+[         0 containers aborted    ]
+[        25 containers successful ]
+[         0 containers failed     ]
+[       130 tests found           ]
+[         1 tests skipped         ]
+[       129 tests started         ]
+[         0 tests aborted         ]
+[       129 tests successful      ]
+[         0 tests failed          ]
+

@@ -171,7 +171,7 @@ public class ClassificadorRealtimeB4 {
             int limiarEsperaSeg,
             String instanteCaptura
     ) {
-        if (tempoPrevistoSeg < 0) {
+        if (tempoPrevistoSeg < 0 && ClassificadorTransbordosB4.CLASSIFICACAO_INVIAVEL.equals(classPrevista)) {
             return String.format(
                     "Planeado: %d s (%s). Previsto na captura %s: %d s (%s — ligação perdida: a partida prevista antecede a chegada prevista em %d s; mínimo exigido de %d s).",
                     tempoPlaneadoSeg, classPlaneada, instanteCaptura, tempoPrevistoSeg, classPrevista,

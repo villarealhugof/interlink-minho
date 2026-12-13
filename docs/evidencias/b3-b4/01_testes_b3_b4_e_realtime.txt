@@ -1,0 +1,45 @@
+
+--- Suite: pt.interlink.AvaliacaoEClassificacaoTest ---
+  [SUCCESSFUL] Lacuna de percurso pedonal entre paragens diferentes produz NAO_AVALIAVEL com justificação sem interromper o fluxo
+  [SUCCESSFUL] Par real de Braga em dados/geografia_pedonal.json (275 -> 1557, 99 s) é avaliado com fonte OSM-OSRM-foot
+  [SUCCESSFUL] Tempo disponível superior ao limiar (ex.: 1500 s > 1200 s) mantém VIAVEL e ativa esperaProlongada=true (RB04)
+  [SUCCESSFUL] Horários GTFS acima das 24:00:00 são calculados corretamente
+  [SUCCESSFUL] Percurso pedonal verificável entre paragens diferentes soma tempoMinimoSeg + tempoPedonalSeg sem dupla contabilização
+  [SUCCESSFUL] Tempo disponível inferior ao mínimo (ex.: 90 s < 120 s) produz INVIAVEL e esperaProlongada=false
+  [SUCCESSFUL] Caso de referência 186 -> 16: MSG03 -> B3 -> MSG04 -> B4 -> MSG05 coincide integralmente com os anexos
+
+--- Suite: pt.interlink.RotasCamelB3B4Test ---
+  [SUCCESSFUL] Modo autónomo: as duas rotas Camel distintas processam MSG03 -> MSG04 -> MSG05 preservando analysisId como chave Kafka
+  [SUCCESSFUL] T05: Prazo expirado em B3 ou B4 marca análise Expirada, não publica e regista PRAZO_EXPIRADO na outbox
+  [SUCCESSFUL] T02: Reentrega de MSG03 em B3 e de MSG04 em B4 é ignorada sem republicar
+  [SUCCESSFUL] ContratoEstadoPipeline: B3 atualiza para 'Em processamento' (seq=4) e B4 atualiza para 'A persistir' (seq=5)
+  [SUCCESSFUL] T06 e T08: B3/B4 aguardam dependência anterior, tratam envelopes danificados e não concluem se a publicação falhar
+
+--- Suite: pt.interlink.ReavaliacaoRealtimeTest ---
+  [SUCCESSFUL] Integração B1 -> B2 -> B3 -> B4 -> COMP06 (RT03 real de 2026-10-19): par 85_27 -> 90_260 (12 -> 15) com -833 s
+  [SUCCESSFUL] Integração RT02 com captura .pb real: deteção automática de divergência (24_172) e viagem sem previsão (14_1) + COMP06
+  [SUCCESSFUL] RT01 (previsões disponíveis): 19_79 -> 87_534 na paragem 275 mantém-se VIAVEL (512 s planeados vs 604 s previstos)
+  [SUCCESSFUL] RT03b (intervalo negativo / perda de ligação): 85_27 -> 90_260 em 275 guarda -833 s e explica perda da ligação
+  [SUCCESSFUL] RT02b (correspondência ambígua com a oferta): preserva análise planeada e sinaliza ambiguidade
+  [SUCCESSFUL] Integração B1 -> B2 -> B3 -> B4 -> COMP06 (RT01 real de 2026-10-19): par 19_79 -> 87_534 (1423 -> 1829)
+  [SUCCESSFUL] RT03a (intervalo positivo insuficiente): 95_32 -> 40_130 em 275 passa de VIAVEL (+1237 s) para INVIAVEL (+88 s)
+  [SUCCESSFUL] RT02a (previsão em falta): preserva análise planeada e não apresenta horário planeado como previsão
+
+--- Suite: pt.interlink.IntegracaoPipelineCompletaB3B4Test ---
+  [SUCCESSFUL] Pipeline completa Camel (COMP01 -> B1 -> B2 -> B3 -> B4 -> COMP06) com ContratoEstadoPipeline
+  [SUCCESSFUL] Kafka 3.9.1 + PostgreSQL 17: B1 -> B2 -> B3 (com estado) -> B4 (com estado) -> COMP06 + Realtime Outubro
+
+Test run finished after 37581 ms
+[         5 containers found      ]
+[         0 containers skipped    ]
+[         5 containers started    ]
+[         0 containers aborted    ]
+[         5 containers successful ]
+[         0 containers failed     ]
+[        22 tests found           ]
+[         0 tests skipped         ]
+[        22 tests started         ]
+[         0 tests aborted         ]
+[        22 tests successful      ]
+[         0 tests failed          ]
+

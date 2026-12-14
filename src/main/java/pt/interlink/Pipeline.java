@@ -93,7 +93,8 @@ public final class Pipeline {
 
                 yield RotaSelecaoB1.criarParaKafka(
                         brokers,
-                        seletor
+                        seletor,
+                        repositorio
                 );
             }
 

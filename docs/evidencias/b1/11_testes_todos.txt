@@ -1,0 +1,116 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< pt.interlink:pipeline-b >-----------------------
+[INFO] Building pipeline-b 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ pipeline-b ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ pipeline-b ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 54 source files with javac [debug release 21] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ pipeline-b ---
+[INFO] skip non existing resourceDirectory C:\Users\Pedro\Documents\MEGSI\Anßlise e Conceτπo de Sistemas de Informaτπo\interlink-minho\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ pipeline-b ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 25 source files with javac [debug release 21] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.5.2:test (default-test) @ pipeline-b ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running pt.interlink.AvaliacaoEClassificacaoTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.481 s -- in pt.interlink.AvaliacaoEClassificacaoTest
+[INFO] Running pt.interlink.IntegracaoPipelineCompletaB3B4Test
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 5.627 s -- in pt.interlink.IntegracaoPipelineCompletaB3B4Test
+[INFO] Running pt.interlink.mensagens.MensagemJsonTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.135 s -- in pt.interlink.mensagens.MensagemJsonTest
+[INFO] Running pt.interlink.pedido.PedidoAnaliseTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in pt.interlink.pedido.PedidoAnaliseTest
+[INFO] Running pt.interlink.pedido.RotaSubmissaoPedidoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.171 s -- in pt.interlink.pedido.RotaSubmissaoPedidoTest
+[INFO] Running pt.interlink.pedido.SubmissaoPedidoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in pt.interlink.pedido.SubmissaoPedidoTest
+[INFO] Running pt.interlink.persistencia.ContratoEstadoPipelineTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.041 s -- in pt.interlink.persistencia.ContratoEstadoPipelineTest
+[INFO] Running pt.interlink.persistencia.IntegracaoPostgresKafkaTest
+[WARNING] Tests run: 4, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 0.034 s -- in pt.interlink.persistencia.IntegracaoPostgresKafkaTest
+[INFO] Running pt.interlink.persistencia.PersistenciaComp06Test
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.104 s -- in pt.interlink.persistencia.PersistenciaComp06Test
+[INFO] Running pt.interlink.persistencia.PersistenciaRealtimeComp06Test
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.257 s -- in pt.interlink.persistencia.PersistenciaRealtimeComp06Test
+[INFO] Running pt.interlink.pesquisa.IntegracaoB1B2B3Test
+Integracao B1 -> B2 -> B3 validada.
+Alternativas encontradas: 4
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in pt.interlink.pesquisa.IntegracaoB1B2B3Test
+[INFO] Running pt.interlink.pesquisa.IntegracaoKafkaB2Test
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0 s -- in pt.interlink.pesquisa.IntegracaoKafkaB2Test
+[INFO] Running pt.interlink.pesquisa.PesquisadorAlternativasB2Test
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.071 s -- in pt.interlink.pesquisa.PesquisadorAlternativasB2Test
+[INFO] Running pt.interlink.pesquisa.PesquisaOutubroB2Test
+==============================
+RT01 VALIDADO POR B2
+Origem: 1423
+Destino: 1829
+Viagens: 19_79 -> 87_534
+Transbordo: 275
+Chegada planeada: 17:29:18
+Partida planeada: 17:37:50
+Chegada prevista: 17:30:09
+Partida prevista: 17:40:13
+Intervalo planeado: 512 s
+Intervalo previsto: 604 s
+==============================
+==============================
+RT03 VALIDADO POR B2
+Origem: 12
+Destino: 15
+Viagens: 85_27 -> 90_260
+Transbordo: 275
+Chegada planeada: 17:35:42
+Partida planeada: 17:39:09
+Chegada prevista: 18:00:26
+Partida prevista: 17:46:33
+Intervalo planeado: 207 s
+Intervalo previsto: -833 s
+==============================
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.126 s -- in pt.interlink.pesquisa.PesquisaOutubroB2Test
+[INFO] Running pt.interlink.pesquisa.RotaPesquisaB2Test
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.327 s -- in pt.interlink.pesquisa.RotaPesquisaB2Test
+[INFO] Running pt.interlink.realtime.LeitorGtfsRealtimeTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.304 s -- in pt.interlink.realtime.LeitorGtfsRealtimeTest
+[INFO] Running pt.interlink.realtime.ReproducaoRealtimeCliTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.958 s -- in pt.interlink.realtime.ReproducaoRealtimeCliTest
+[INFO] Running pt.interlink.ReavaliacaoRealtimeTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.383 s -- in pt.interlink.ReavaliacaoRealtimeTest
+[INFO] Running pt.interlink.rejeitados.RejeitadosOutboxEDiagnosticoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.464 s -- in pt.interlink.rejeitados.RejeitadosOutboxEDiagnosticoTest
+[INFO] Running pt.interlink.RotasCamelB3B4Test
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.236 s -- in pt.interlink.RotasCamelB3B4Test
+[INFO] Running pt.interlink.selecao.AmostraOutubroB1Test
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.243 s -- in pt.interlink.selecao.AmostraOutubroB1Test
+[INFO] Running pt.interlink.selecao.CorrespondenciaRealtimeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.149 s -- in pt.interlink.selecao.CorrespondenciaRealtimeTest
+[INFO] Running pt.interlink.selecao.RotaSelecaoB1EstadoTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.218 s -- in pt.interlink.selecao.RotaSelecaoB1EstadoTest
+[INFO] Running pt.interlink.selecao.RotaSelecaoB1Test
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in pt.interlink.selecao.RotaSelecaoB1Test
+[INFO] Running pt.interlink.selecao.SeletorServicosB1Test
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.312 s -- in pt.interlink.selecao.SeletorServicosB1Test
+[INFO] 
+[INFO] Results:
+[INFO] 
+[WARNING] Tests run: 140, Failures: 0, Errors: 0, Skipped: 6
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  29.582 s
+[INFO] Finished at: 2026-12-14T09:31:41Z
+[INFO] ------------------------------------------------------------------------

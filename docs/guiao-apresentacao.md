@@ -1,173 +1,112 @@
-# Guião Detalhado de Apresentação — InterLink Minho (Protótipo M3)
+# Guião de Apresentação — InterLink Minho (6 a 7 minutos)
 
-**Unidade Curricular:** ACSI 2026/2027 · **Grupo 7** (Simão, Pedro, Miguel, Hugo, Bernardo)  
-**Organização / Identidade:** Pentágono Urbano · **Âmbito:** Pipeline B (Análise de Transbordos Multimodais sobre rede TUB)  
-**Endereço da demonstração local:** `http://localhost:8080`
-
----
-
-## 1. Preparação 5 minutos antes da apresentação
-
-1. **Arrancar com base de dados limpa** (opcional, recomendado para não mostrar testes antigos):
-   ```bash
-   docker compose down -v
-   docker compose up -d --build
-   ```
-   *(Se a imagem já estiver compilada e não houve alterações de código, basta `docker compose up -d` — arranca em ~15 segundos.)*
-2. **Confirmar contentores ativos:**
-   ```bash
-   docker compose ps
-   ```
-   Devem estar `Up` / `healthy`: `kafka`, `postgres`, `b1`, `b2`, `b3`, `b4`, `persistencia`, `publicador-rejeitados`, `diagnostico-rejeitados` e `web`.
-   Os serviços de inicialização (`kafka-init`, `topicos`, `postgres-init`) devem apresentar `Exited (0)`.
-3. **Abrir o navegador em `http://localhost:8080`** e verificar no canto superior direito o indicador verde **`API disponível`**.
+> **Como usar este guião:** lê o texto entre aspas com as tuas palavras (não precisa de ser decorado) e segue apenas as indicações `[Ação]` no ecrã em `http://localhost:8080`.  
+> **Antes de entrar:** confirmar que os contentores estão de pé (`docker compose up -d`) e que `http://localhost:8080` mostra **`API disponível`** no canto superior direito.
 
 ---
 
-## 2. Mensagem de abertura e arquitetura (1 minuto)
+## 0:00 – 0:45 · Abertura (no separador **Nova análise**)
 
-> **O que explicar antes de clicar:**
-> - Implementámos o **Pipeline B** segundo o estilo arquitetural **Pipes and Filters** sobre **Apache Kafka 3.9.1** (6 tópicos `analise.*`) e **PostgreSQL 17** (controlo de estado transacional, idempotência e outbox recuperável).
-> - Cada componente corre no seu **próprio contentor Docker independente** (`b1`, `b2`, `b3`, `b4`, `persistencia`, `publicador-rejeitados`, `diagnostico-rejeitados` e `web`), comunicando apenas por envelopes JSON versionados (`MSG01` a `MSG05`, `schemaVersion 1.0`) particionados por `analysisId`.
-> - Abrir no rodapé da barra lateral o painel **Dados técnicos** para mostrar as versões ativas recebidas da API:
->   - Transporte: `KAFKA`
->   - Oferta planeada (`COMP07`): `TUB-2026-v1` (`1 999` paragens catalogadas)
->   - Critérios (`COMP09`): `1.0` (mínimo `120 s`, limiar de espera prolongada `1200 s`)
->   - Prazo global (`deadlineAt`): `60 s`
+`[Ação: estar na página inicial http://localhost:8080 e abrir rapidamente "Dados técnicos" no fundo da barra lateral]`
 
-**Distribuição de componentes pelo grupo:**
-| Elemento | Responsabilidade principal |
-|---|---|
-| **Simão** | Infraestrutura base, envelope `MSG01`–`MSG05`, `COMP01` (submissão CLI e rota Kafka `analise.pedido`), leitor GTFS-Realtime `.pb` e reprodução offline de `2026-10-19`. |
-| **Pedro** | Oferta estática GTFS (`COMP07`, `dados/map/`, `dados/amostra.json`, `dados/amostra_2026-10-19.json`), filtro `COMP02/B1` (seleção de serviços ativos) e validação de compatibilidade `.pb`. |
-| **Miguel** | Filtro `COMP03/B2` (pesquisa de ligações diretas e com transbordo até `maxTransbordos`, horários GTFS `> 24h`, seleção de pares reais de outubro). |
-| **Hugo** | Dados versionados `COMP08` (geografia pedonal) e `COMP09` (critérios `1.0`), filtros `COMP04/B3` (avaliação temporal + Realtime) e `COMP05/B4` (classificação + explicação + `RB09`), API HTTP e interface web Vue.js (`COMP01`/`COMP06`). |
-| **Bernardo** | Esquema PostgreSQL, `ContratoEstadoPipeline`, `COMP06` (persistência transacional, idempotência, `T03`/`T05`), publicador de outbox e consumidor de diagnóstico `analise.rejeitados`, persistência Realtime (`resultados_realtime`) e coordenação dos testes integrados. |
+> «Bom dia/boa tarde. O que vamos mostrar hoje é o protótipo funcional do **InterLink Minho**, focado no **Pipeline B** — o motor que avalia se um passageiro consegue mesmo fazer transbordo nos transportes públicos da TUB e explica o porquê da decisão.
+>
+> Por trás desta interface não há um monolito: temos uma arquitetura **Pipes and Filters** real, onde cada etapa (`B1` a `B4`, persistência e rejeições) corre no seu próprio contentor Docker, a comunicar de forma assíncrona por **Apache Kafka** e com controlo de estado e persistência em **PostgreSQL**.
+>
+> Aqui em baixo nos *Dados técnicos* conseguimos confirmar que estamos ligados via Kafka, com a oferta planeada `TUB-2026-v1` (quase duas mil paragens), critérios versão `1.0` — mínimo de 2 minutos e espera prolongada acima de 20 minutos — e prazo global de 60 segundos por análise.»
+
+`[Ação: fechar "Dados técnicos"]`
 
 ---
 
-## 3. Guião da demonstração ao vivo (4 separadores)
+## 0:45 – 2:30 · Incremento 1 ao vivo (**Nova análise**)
 
-### Etapa 1 — Separador **Nova análise** (`COMP01` → Kafka → `B1`–`B4` → `COMP06`)
+### 1. Mostrar a pesquisa legível e o caso só com diretas
+`[Ação: escrever "conde agrolongo" em Origem e "irmaos roby" em Destino para mostrar a pesquisa por nome; depois clicar em "Só ligações diretas" e em "Analisar percurso"]`
 
-**Objetivo:** provar a execução assíncrona real fim-a-fim do **Incremento 1** sobre o caso de referência oficial `186 → 16` (`15/06/2026`, `08:00` às `09:00`).
+> «Começamos pelo caso de referência entre **Conde Agrolongo I (186)** e **Irmãos Roby (16)**, a 15 de junho entre as 8h e as 9h. Repare que o utilizador pesquisa pelo nome real das paragens sem ter de saber códigos técnicos de cor.
+>
+> Primeiro vou pedir **só ligações diretas** (`máximo de 0 transbordos`) para confirmar que a restrição é respeitada. Ao clicar em *Analisar percurso*, o pedido fica `Pendente` em PostgreSQL, entra no tópico `analise.pedido` e atravessa toda a cadeia até `Concluída`.»
 
-1. **Mostrar a usabilidade e `RNF05` (nomes legíveis):**
-   - No campo **Origem**, escrever `conde agrolongo` (pesquisa tolerante a acentos por nome ou código) e mostrar que apresenta **`CONDE AGROLONGO I (186)`**; no campo **Destino**, escrever `irmaos roby` → **`IRMÃOS ROBY (16)`**.
-   - Se quiseres, clicar no botão de inversão (`Inverter origem e destino`) e reverter.
-2. **Teste A — Restrição `maxTransbordos = 0` (apenas ligações diretas):**
-   - Clicar no atalho **`Só ligações diretas`** (preenche `186 → 16`, `15/06/2026`, `08:00`–`09:00`, `0 — Só ligações diretas`).
-   - Clicar em **`Analisar percurso`**.
-   - Apontar para o painel **Progresso**: a análise entra como `Pendente` em PostgreSQL, percorre os 5 tópicos Kafka pelos contentores `b1` → `b2` → `b3` → `b4` → `persistencia` e chega a **`Concluída`** dentro do prazo de `60 s`.
-   - Clicar em **`Ver resultado`** → confirmar que aparecem **apenas ligações diretas** (incluindo `Direto · Linha 14 · Viagem 14_1`, `08:25:00`–`08:28:12`, duração `3 min 12 s`, estado **`Sem transbordo`**) e zero ligações com transbordo.
-3. **Teste B — Caso completo com transbordo (`maxTransbordos = 1`):**
-   - Voltar a **Nova análise**, clicar em **`Exemplo com transbordo`** (`186 → 16`, `15/06/2026`, `08:00`–`09:00`, `Até 1 transbordo`) e clicar em **`Analisar percurso`**.
-   - Expandir **`Ver detalhes técnicos`** no painel **Progresso** para mostrar ao docente:
-     - `analysisId` único gerado por execução;
-     - `Última etapa concluída: COMP06 (seq. 5)`;
-     - `deadlineAt` (`+60 s` sobre a submissão);
-     - envelope **`MSG01`** completo publicado em `analise.pedido`.
-   - Clicar em **`Ver resultado`**.
+`[Ação: assim que ficar "Concluída", clicar em "Ver resultado"]`
+
+> «Como esperado, aparecem apenas as ligações diretas — incluindo a viagem `14_1`, de 3 minutos e 12 segundos — assinaladas como **Sem transbordo**, sem inventar classificações de transbordo onde não há mudança de autocarro.»
+
+### 2. Submeter o caso completo com transbordo
+`[Ação: clicar em "Nova análise" → clicar em "Exemplo com transbordo" → clicar em "Analisar percurso"]`
+
+> «Agora vamos submeter exatamente o mesmo percurso permitindo **até 1 transbordo**. O sistema gera um novo `analysisId` único e um prazo de 60 segundos, e o painel de progresso acompanha os estados reais gravados na base de dados até ficar concluído.»
+
+`[Ação: opcionalmente abrir 2 segundos "Ver detalhes técnicos" para apontar o analysisId e o envelope MSG01; depois clicar em "Ver resultado"]`
 
 ---
 
-### Etapa 2 — Separador **Resultados** (`COMP04/B3`, `COMP05/B4`, `COMP06` — `RB02` a `RB07`)
+## 2:30 – 4:00 · Explicação e rastreabilidade (**Resultados**)
 
-**Objetivo:** demonstrar clareza para o passageiro + rastreabilidade auditável completa da decisão planeada.
+`[Ação: na lista de alternativas, apontar primeiro para a viagem direta 14_1 e depois abrir a linha "Via CARMO (MERCADO) · Viagens Linha 14 (14_1) e Linha 96 (96_5)"]`
 
-1. **Comparação imediata de alternativas:**
-   - Mostrar que a vista abre diretamente na lista de alternativas (ordem preservada do backend, sem reordenar nem recalcular regras no browser).
-   - Apontar para a ligação direta `14_1` (`08:25:00` → `08:28:12`, `3 min 12 s`, `Sem transbordo`).
-2. **Decomposição do caso de referência via paragem `275` (`CARMO (MERCADO)`):**
-   - Abrir a linha **`Via CARMO (MERCADO)` · `Viagens Linha 14 (14_1) e Linha 96 (96_5)`** (`08:25:00` → `08:46:00`, `21 min`, `1 transbordo`, **`Viável`**).
-   - Percorrer a linha vertical do percurso:
-     - Partida `08:25:00` em `CONDE AGROLONGO I (Paragem 186)` na `Linha 14 · Viagem 14_1`.
-     - Transbordo em `CARMO (MERCADO) · Paragem 275 (mesma paragem)`:
-       - `Chegada às 08:25:48. Partida às 08:40:48.`
-       - `Há 15 minutos para mudar de autocarro. O mínimo é de 2 minutos e não é necessário caminhar.`
-       - Métricas: **Tempo disponível `15 min (900 s)`**, **Tempo mínimo `2 min (120 s)` (`RB02`)**, **Deslocação pedonal `0 s` (`RB03`)**, **Percurso verificável `Sim` (`COMP08`)**, **Espera prolongada `Não` (`RB04`, limiar `1200 s`)**.
-     - Chegada `08:46:00` em `IRMÃOS ROBY (Paragem 16)` na `Linha 96 · Viagem 96_5`.
-   - Expandir **`Justificação original, regras e fontes`** → mostrar o texto literal gerado por `B4`, `regrasAplicadas` (`RB02`, `RB03`, `RB04`), `fontes` (`TUB-2026-v1`, `CRITERIOS-1.0`) e `Nenhuma lacuna identificada`.
-3. **Selo de oferta planeada (`RB06`) e proveniência (`RB07`):**
-   - No topo, apontar para a etiqueta **`Oferta planeada`** e expandir **`Origem e versões da decisão`** (`ofertaVersion: TUB-2026-v1`, `criteriosVersion: 1.0`, `fontes`, `analysisId`, `persistidoEm`).
-   - No fundo, expandir brevemente **`Envelope MSG05 (JSON)`** para comprovar que o resultado apresentado é lido diretamente do documento `msg05_json` persistido em PostgreSQL.
+> «Em **Resultados**, o passageiro vê logo as alternativas alinhadas para comparar horas e duração, pela ordem exata devolvida pelo backend.
+>
+> Temos a ligação direta (`14_1`, 3 minutos e 12 segundos), mas se abrirmos o caso de referência **via Carmo (Mercado)** — viagens `14_1` e `96_5` — vemos o percurso passo a passo: sai de Conde Agrolongo às 08:25:00, chega ao Carmo às 08:25:48 e o segundo autocarro parte às 08:40:48.
+>
+> Junto à paragem de transbordo está a explicação clara: há **15 minutos (900 segundos)** disponíveis, o mínimo é **2 minutos (120 segundos)**, é na mesma paragem logo são **0 segundos a pé**, e não ultrapassa os 20 minutos de espera prolongada — portanto o transbordo é **Viável**.»
+
+`[Ação: expandir "Justificação original, regras e fontes" e depois no topo expandir "Origem e versões da decisão"]`
+
+> «Para quem audita a decisão, não há caixas pretas: temos a justificação original gerada por `B4`, as regras aplicadas (`RB02`, `RB03`, `RB04`), a confirmação de que não há lacunas de dados, e no topo o selo de **Oferta planeada** (`RB06`) com a versão da oferta, critérios e fontes (`RB07`). Se for preciso, o envelope `MSG05` completo guardado em PostgreSQL também está logo ali em baixo.»
 
 ---
 
-### Etapa 3 — Separador **Reavaliação** (Incremento 2 — GTFS-Realtime Offline)
+## 4:00 – 5:30 · Impacto de atrasos reais (**Reavaliação**)
 
-**Objetivo:** provar a reavaliação operacional offline sobre a captura real TUB de `2026-10-19`, mantendo rigorosamente a mesma `criteriosVersion` (`1.0`) e a salvaguarda **`RB09`**.
+`[Ação: clicar em "Reavaliação" na barra lateral; se ainda não houver execuções, clicar em "Executar todos"]`
 
-1. **Destacar o enquadramento offline:**
-   - Apontar para a faixa permanente no topo: **`Reprodução offline · Captura TUB de 19/10/2026 às 17:27:08 WEST`** (`70 atualizações em trip_updates (2).pb · sem ligação externa`).
-   - Explicar que `vehicle_positions (2).pb` é tratado apenas como complemento opcional fora do cálculo temporal.
-2. **Executar os 5 cenários (ou mostrar os já persistidos em PostgreSQL):**
-   - Clicar em **`Executar todos`** (executa `AvaliadorRealtimeB3` → `ClassificadorRealtimeB4` → `PersistenciaRealtimeComp06` e grava em `resultados_realtime`).
-   - Explicar que clicar num cenário na lista à esquerda **apenas seleciona para consulta** (não dispara execuções acidentais).
-3. **Percorrer os três comportamentos exigidos (`RT01`, `RT02` e `RT03`):**
-   - **`RT01` — Previsões disponíveis (`19_79 → 87_534`, paragem `275`):**
-     - Planeado: `17:29:18` → `17:37:50` (`+512 s`, `Viável`).
-     - Previsto: `17:30:09` → `17:40:13` (`+604 s`, `Viável`). Decisão mantida.
-   - **`RT02a` — Partida prevista em falta (`19_79 → 87_534`) e `RT02b` — Correspondência ambígua (`24_172 → 87_534`):**
-     - Mostrar o aviso **`Salvaguarda RB09`**.
-     - Na coluna **Previsto**, `Partida` surge como **`Em falta`**, `Tempo disponível` como **`Não calculado (RB09)`** e `Classificação` como **`Não reavaliável (RB09)`** — comprovando que **nunca se substitui uma previsão ausente por `0` nem pela hora planeada**, mantendo intacta a avaliação planeada (`Viável`).
-     - Em `RT02b`, expandir **`Ver detalhes técnicos`** para mostrar o motivo real da captura: `CORRESPONDENCIA_OFERTA_AMBIGUA` (divergência real de `stop_sequence` em `24_172` face a `dados/map/`).
-   - **`RT03a` — Tempo previsto insuficiente (`95_32 → 40_130`):**
-     - Planeado: `+1237 s` (`Viável (espera prolongada)` pois `> 1200 s`) → Previsto: **`+88 s`** (`< 120 s`) → muda para **`Inviável`**.
-   - **`RT03b` — Perda de ligação / intervalo negativo (`85_27 → 90_260`, par real gerado por B2):**
-     - Planeado: `+207 s` (`Viável`) → Previsto: **`-13 min 53 s (-833 s)`** → muda para **`Inviável`** porque a 2.ª viagem parte antes da chegada prevista da 1.ª.
+> «No **Incremento 2**, passamos à reavaliação operacional com GTFS-Realtime. Como definimos no plano, isto é uma **reprodução offline** de uma captura real da TUB — 19 de outubro às 17:27:08, 70 atualizações no ficheiro `.pb` — sem depender de internet e usando exatamente os mesmos critérios `1.0`.
+>
+> Temos aqui os cinco cenários que validam os três comportamentos críticos:»
+
+`[Ação: clicar em "Previsões disponíveis (RT01)"]`
+> «Primeiro, **`RT01`**: temos previsões válidas para os dois autocarros. O tempo disponível passa de 512 para 604 segundos e a ligação mantém-se **Viável**.»
+
+`[Ação: clicar em "Partida prevista em falta (RT02a)" e depois brevemente em "Correspondência ambígua na captura (RT02b)"]`
+> «Segundo, **`RT02a`** e **`RT02b`**: quando falta uma previsão de partida ou quando há uma divergência real de sequência na captura `.pb`, o sistema ativa a regra **`RB09`**. Nunca substitui o que falta por zero nem mascara o horário planeado como se fosse uma previsão — marca explicitamente como em falta e preserva a avaliação planeada.»
+
+`[Ação: clicar em "Perda de ligação (intervalo negativo) (RT03b)"]`
+> «Por fim, **`RT03b`**, construído sobre um par real gerado por `B2`: no planeado tínhamos 207 segundos e o transbordo era viável, mas com o atraso capturado o segundo autocarro parte **antes** de o primeiro chegar. O intervalo fica negativo — **`-833 segundos`** (quase menos 14 minutos) — e a classificação passa imediatamente a **Inviável**.»
 
 ---
 
-### Etapa 4 — Separador **Diagnóstico** (`COMP06`, PostgreSQL e `analise.rejeitados`)
+## 5:30 – 7:00 · Persistência, idempotência e rejeições (**Diagnóstico**)
 
-**Objetivo:** comprovar persistência real, idempotência (`T03`), expiração de prazo (`T05`), isolamento de falhas (`T08`) e canal `analise.rejeitados` via outbox recuperável.
+`[Ação: clicar em "Diagnóstico" na barra lateral → clicar primeiro no separador local "Análises guardadas"]`
 
-1. **Separador local `Análises guardadas`:**
-   - Mostrar as análises submetidas na Etapa 1 gravadas na tabela `analises` do PostgreSQL, testar o filtro de estado (`Concluída`) e expandir **`Detalhes`** (datas, `deadlineAt`, retenção de 7 dias).
-2. **Simulação `Mensagem repetida (T03)`:**
-   - No painel **Simular ocorrência**, clicar em **`Mensagem repetida (T03)`**.
-   - Mostrar o retorno: **`DUPLICADA_PRESERVADA`**, estado mantido em `Concluída` e **`Registos em resultados_analise: 1`** — provando que mesmo uma reentrega tardia de `MSG05` após o prazo não duplica nem altera uma análise já concluída.
-3. **Simulação `Prazo expirado (T05)`:**
-   - Clicar em **`Prazo expirado (T05)`** (cria uma análise em `A persistir` cujo `deadlineAt` já expirou há 5 s e entrega a `MSG05`).
-   - Mostrar o retorno: **`EXPIRADA_REJEITADA`**, código **`PRAZO_EXPIRADO`**, **`0` registos em `resultados_analise`** (nenhum resultado parcial/expirado é exposto).
-   - Mudar para o separador local **`Rejeições`** (~2 segundos depois) e mostrar que a ocorrência saiu de **`Pendentes na outbox`** (`0`), foi publicada pelo contentor `publicador-rejeitados` no tópico Kafka `analise.rejeitados` e consolidada pelo contentor `diagnostico-rejeitados` na tabela `diagnostico_rejeitados` (retenção de 30 dias)!
-   - Expandir **`Detalhes`** da ocorrência para mostrar `errorId`, `analysisId`, `componentId: COMP06`, partição/offset de origem e JSON completo.
-4. **Simulação `Envelope danificado (T08)` (opcional se houver tempo):**
-   - Clicar em **`Envelope danificado (T08)`** → devolve **`ENVELOPE_DANIFICADO_REJEITADO`** (`CONTRATO_INVALIDO`) com **`Chave por errorId`** (por não existir `analysisId` legível), sem interromper a pipeline nem afetar análises concluídas anteriores.
+> «Para fechar, no separador **Diagnóstico** vemos o que está realmente persistido em PostgreSQL: as análises que acabámos de correr estão todas guardadas com o seu estado, etapa final e prazo `deadlineAt`.
+>
+> Para não termos de esperar 60 segundos ou corromper mensagens à mão durante a apresentação, deixámos aqui em baixo um painel de simulação controlada diretamente sobre o `COMP06`:»
 
----
+`[Ação: clicar em "Mensagem repetida (T03)"]`
+> «Em **`T03`**, reentregamos a `MSG05` de uma análise já concluída, simulando até uma chegada depois do prazo. O `COMP06` responde `DUPLICADA_PRESERVADA`: o estado mantém-se `Concluída` e continua a existir exatamente **1 resultado** na base de dados.»
 
-## 4. Limites de âmbito (o que NÃO prometer / o que dizer se perguntarem)
-
-| Pergunta provável do docente | Resposta rigorosa e honesta |
-|---|---|
-| *«Os dados Realtime vêm da API da TUB em direto?»* | Não. Por desenho do protótipo M3, o Incremento 2 reproduz **offline** uma captura real GTFS-Realtime da TUB (`2026-10-19 17:27:08 WEST`, `dados/realtime/trip_updates (2).pb`), garantindo reprodutibilidade integral sem dependência de rede externa. |
-| *«Onde está o `vehicle_positions (2).pb`?»* | Como definido no plano, é tratado apenas como complemento opcional e não entra no cálculo temporal de viabilidade dos transbordos. |
-| *«Porque é que não dá para editar o mínimo de 120 s ou criar utilizadores na interface?»* | Autenticação/admin, edição de critérios na UI, exportação PDF e mapa interativo ficaram explicitamente fora do âmbito da interface de demonstração M3. Os critérios `1.0` são governados de forma versionada em `COMP09` (`dados/criterios.json`) para garantir auditabilidade. |
-| *«Como provam o caso `NAO_AVALIAVEL` por lacuna pedonal (`RB03`)?»* | Está validado em testes unitários e integrados de `B3`/`B4` (`AvaliadorEClassificadorTest` e `RotasCamelB3B4Test`, onde uma ligação entre paragens sem percurso pedonal em `COMP08` devolve `percursoVerificavel=false`, `lacunasDados` preenchido e classificação `NAO_AVALIAVEL` no fluxo normal, sem ir para `analise.rejeitados`). |
-| *«Como provam os restantes cenários de integração `T01`–`T08` (ex. `T02` duplicação em B2, `T04` atraso dentro do prazo, `T06` fora de ordem, `T07` concorrência)?»* | Todos os cenários `T01`–`T08` e `RT01`–`RT03` estão cobertos por testes automatizados JUnit 5 (139 testes offline + 5 testes de integração contra PostgreSQL 17 e Kafka 3.9.1) e documentados em `docs/integracao.md` e `docs/evidencias/`. |
-| *«A tarefa 26 mencionava HTML/CSS/JS puro, porque usaram Vue 3 + Vite?»* | Optámos por Vue 3 + Vite leve (sem framework CSS pesada nem backend adicional) para estruturar os 4 separadores e componentes reutilizáveis (`StopCombobox`, `StatusBadge`, `TechnicalDetails`). O build estático fica pré-compilado em `src/main/resources/web/` e é servido diretamente pelo `HttpServer` nativo do JDK 21, mantendo o arranque totalmente integrado em Docker. |
+`[Ação: clicar em "Prazo expirado (T05)" → esperar ~2 segundos → clicar no separador local "Rejeições" e abrir "Detalhes" da ocorrência PRAZO_EXPIRADO]`
+> «Em **`T05`**, simulamos uma mensagem que chega depois de expirar o prazo de 60 segundos. O sistema nunca expõe resultados incompletos ou tardios: marca a análise como **`Expirada`**, grava **0 resultados** e coloca a ocorrência `PRAZO_EXPIRADO` na tabela de outbox.
+>
+> Como vimos agora ao mudar para **Rejeições**, os pendentes na outbox voltaram a `0` porque o publicador recuperável já enviou a ocorrência para o tópico Kafka `analise.rejeitados` e o consumidor de diagnóstico já a consolidou aqui com idempotência por `errorId`.»
 
 ---
 
-## 5. Comandos de apoio durante a defesa (se o docente pedir terminal)
+## Fecho (15 segundos)
 
-- **Ver os 6 tópicos Kafka criados:**
-  ```bash
-  docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
-  ```
-- **Inspecionar diretamente as tabelas em PostgreSQL:**
-  ```bash
-  docker compose exec postgres psql -U interlink -d interlink -c "SELECT analysis_id, estado, ultima_etapa_concluida, criado_em FROM analises ORDER BY criado_em DESC LIMIT 10;"
-  docker compose exec postgres psql -U interlink -d interlink -c "SELECT error_id, analysis_id, component_id, code, registado_em FROM diagnostico_rejeitados ORDER BY registado_em DESC LIMIT 10;"
-  docker compose exec postgres psql -U interlink -d interlink -c "SELECT reavaliacao_id, trip_chegada_id, trip_partida_id, tempo_planeado_seg, tempo_previsto_seg, classificacao_planeada, classificacao_prevista FROM resultados_realtime ORDER BY persistido_em DESC LIMIT 10;"
-  ```
-- **Submeter uma `MSG01` pela CLI de `COMP01` (além da interface web):**
-  ```bash
-  docker compose --profile cli run --rm pedido
-  ```
-- **Ver logs de um filtro em tempo real (ex.: `b3` ou `persistencia`):**
-  ```bash
-  docker compose logs -f b1 b2 b3 b4 persistencia
-  ```
+> «Em resumo, temos tanto o **Incremento 1** (oferta planeada fim-a-fim sobre Kafka e PostgreSQL) como o **Incremento 2** (reprodução offline GTFS-Realtime com `RB09` e intervalos negativos) e os mecanismos de idempotência e rejeições a funcionar e cobertos por mais de 130 testes automatizados. Estamos disponíveis para qualquer pergunta.»
+
+---
+
+## Respostas rápidas se o professor perguntar
+
+- **«Os dados Realtime estão a vir em direto da TUB?»**  
+  *«Não — por especificação do M3, reproduzimos offline a captura real de 19/10/2026 (`trip_updates (2).pb`) para garantir testes 100% reprodutíveis sem rede externa. O `vehicle_positions` ficou como complemento opcional fora do cálculo temporal.»*
+- **«Onde está o caso `NAO_AVALIAVEL` por falta de percurso pedonal (`RB03`)?»**  
+  *«Está validado nos testes automatizados de `B3`/`B4`: quando não há percurso verificável em `COMP08`, a análise segue o fluxo normal sem ir para `analise.rejeitados`, devolve `NAO_AVALIAVEL` e preenche `lacunasDados` com justificação.»*
+- **«Porque não dá para editar os 120 segundos nem fazer login na interface?»**  
+  *«Ficaram explicitamente fora do âmbito da interface de demonstração. Os critérios `1.0` são versionados em `COMP09` para garantir auditabilidade.»*
+- **«E os outros cenários de integração (`T02`, `T04`, `T06`, `T07`, `T08`)?»**  
+  *«Estão todos cobertos pela bateria JUnit 5 (incluindo testes contra Kafka e PostgreSQL reais) e registados em `docs/integracao.md` e `docs/evidencias/`.*»

@@ -113,6 +113,9 @@ public interface ContratoEstadoPipeline {
     /** Consulta o estado atual de uma análise pelo seu {@code analysisId}. */
     Optional<RegistoAnalise> obterAnalise(String analysisId);
 
+    /** Lista todas as análises registadas, ordenadas da mais recente para a mais antiga. */
+    List<RegistoAnalise> listarAnalises();
+
     /** Consulta o resultado final consolidado de uma análise pelo seu {@code analysisId}. */
     Optional<ResultadoAnalisePersistido> obterResultado(String analysisId);
 
@@ -147,4 +150,7 @@ public interface ContratoEstadoPipeline {
 
     /** Lista todas as reavaliações Realtime associadas a um {@code analysisId}. */
     List<ResultadoRealtimePersistido> listarResultadosRealtimePorAnalise(String analysisId);
+
+    /** Lista todas as reavaliações Realtime persistidas, da mais recente para a mais antiga. */
+    List<ResultadoRealtimePersistido> listarResultadosRealtime();
 }

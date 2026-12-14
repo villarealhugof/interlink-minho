@@ -634,6 +634,41 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
     }
 
     @Override
+    public List<RegistoAnalise> listarAnalises() {
+        String sql = """
+                SELECT analysis_id, estado, ultima_etapa_concluida, ultima_sequencia,
+                       schema_version, oferta_version, criterios_version,
+                       pedido_json, criado_em, deadline_at, atualizado_em, concluido_em, retencao_ate
+                  FROM analises
+                 ORDER BY criado_em DESC, analysis_id ASC
+                """;
+        return executarLeitura(conn -> {
+            List<RegistoAnalise> lista = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new RegistoAnalise(
+                            rs.getString("analysis_id"),
+                            EstadoAnalise.deValor(rs.getString("estado")),
+                            rs.getString("ultima_etapa_concluida"),
+                            rs.getInt("ultima_sequencia"),
+                            rs.getString("schema_version"),
+                            rs.getString("oferta_version"),
+                            rs.getString("criterios_version"),
+                            lerJson(rs.getString("pedido_json")),
+                            getInstant(rs, "criado_em"),
+                            getInstant(rs, "deadline_at"),
+                            getInstant(rs, "atualizado_em"),
+                            getInstant(rs, "concluido_em"),
+                            getInstant(rs, "retencao_ate")
+                    ));
+                }
+            }
+            return lista;
+        });
+    }
+
+    @Override
     public Optional<ResultadoAnalisePersistido> obterResultado(String analysisId) {
         String sql = """
                 SELECT analysis_id, message_id, causation_id,
@@ -854,6 +889,25 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                     while (rs.next()) {
                         lista.add(mapearResultadoRealtime(rs));
                     }
+                }
+            }
+            return lista;
+        });
+    }
+
+    @Override
+    public List<ResultadoRealtimePersistido> listarResultadosRealtime() {
+        String sql = """
+                SELECT *
+                  FROM resultados_realtime
+                 ORDER BY persistido_em DESC, reavaliacao_id ASC
+                """;
+        return executarLeitura(conn -> {
+            List<ResultadoRealtimePersistido> lista = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(mapearResultadoRealtime(rs));
                 }
             }
             return lista;

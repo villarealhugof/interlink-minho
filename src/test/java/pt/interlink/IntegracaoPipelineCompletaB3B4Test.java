@@ -102,31 +102,44 @@ class IntegracaoPipelineCompletaB3B4Test {
 
         try (CamelContext context = new DefaultCamelContext()) {
             context.addRoutes(new RotaSubmissaoPedido("direct:comp01", "direct:b1"));
-            context.addRoutes(new RotaSelecaoB1("direct:b1", "mock:saida-b1", b1));
-            context.addRoutes(new RotaPesquisaB2("direct:b2", "seda:b3", b2, repo, clock));
-            context.addRoutes(new RotaAvaliacaoB3("seda:b3", "seda:b4", b3, repo, clock));
-            context.addRoutes(new RotaClassificacaoB4("seda:b4", "seda:comp06", b4, repo, clock));
-            context.addRoutes(new RotaPersistenciaComp06("seda:comp06", "mock:comp06-fim", comp06));
+            context.addRoutes(new RotaSelecaoB1("direct:b1", "mock:saida-b1", b1, repo, clock));
+            context.addRoutes(new RotaPesquisaB2("direct:b2", "mock:saida-b2", b2, repo, clock));
+            context.addRoutes(new RotaAvaliacaoB3("direct:b3", "mock:saida-b3", b3, repo, clock));
+            context.addRoutes(new RotaClassificacaoB4("direct:b4", "mock:saida-b4", b4, repo, clock));
+            context.addRoutes(new RotaPersistenciaComp06("direct:comp06", "mock:comp06-fim", comp06));
             context.start();
 
             MockEndpoint saidaB1 = context.getEndpoint("mock:saida-b1", MockEndpoint.class);
+            MockEndpoint saidaB2 = context.getEndpoint("mock:saida-b2", MockEndpoint.class);
+            MockEndpoint saidaB3 = context.getEndpoint("mock:saida-b3", MockEndpoint.class);
+            MockEndpoint saidaB4 = context.getEndpoint("mock:saida-b4", MockEndpoint.class);
             MockEndpoint fimComp06 = context.getEndpoint("mock:comp06-fim", MockEndpoint.class);
             saidaB1.expectedMessageCount(1);
+            saidaB2.expectedMessageCount(1);
+            saidaB3.expectedMessageCount(1);
+            saidaB4.expectedMessageCount(1);
             fimComp06.expectedMessageCount(1);
 
             try (ProducerTemplate producer = context.createProducerTemplate()) {
-                // 1. COMP01 -> B1
+                // 1. COMP01 -> B1 (com ContratoEstadoPipeline)
                 producer.sendBody("direct:comp01", msg01);
                 saidaB1.assertIsSatisfied();
 
+                // 2. B2 -> B3 -> B4 -> COMP06 (cada etapa conclui o estado antes do consumo seguinte)
                 String msg02Json = saidaB1.getExchanges().get(0).getMessage().getBody(String.class);
-                // Regista conclusão de B1 no contrato comum (B1 ainda opera em modo autónomo)
-                assertTrue(repo.registarConclusaoEtapa(
-                        EtapaPipeline.COMP02_B1, msg01.analysisId(), msg01.messageId(), clock.instant()
-                ));
-
-                // 2. B2 -> B3 (com estado) -> B4 (com estado) -> COMP06 (transacional)
                 producer.sendBody("direct:b2", msg02Json);
+                saidaB2.assertIsSatisfied();
+
+                String msg03Json = saidaB2.getExchanges().get(0).getMessage().getBody(String.class);
+                producer.sendBody("direct:b3", msg03Json);
+                saidaB3.assertIsSatisfied();
+
+                String msg04Json = saidaB3.getExchanges().get(0).getMessage().getBody(String.class);
+                producer.sendBody("direct:b4", msg04Json);
+                saidaB4.assertIsSatisfied();
+
+                String msg05Json = saidaB4.getExchanges().get(0).getMessage().getBody(String.class);
+                producer.sendBody("direct:comp06", msg05Json);
                 fimComp06.assertIsSatisfied();
             }
 

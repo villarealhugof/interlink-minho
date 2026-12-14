@@ -138,6 +138,12 @@ services:
     <<: *worker
     command: ["diagnostico-rejeitados"]
 
+  web:
+    <<: *worker
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: ["web"]
+
 volumes:
   kafka-data:
   postgres-data:

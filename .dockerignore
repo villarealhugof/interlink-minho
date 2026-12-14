@@ -6,3 +6,9 @@
 !exemplos/**
 !dados/
 !dados/**
+!assets/
+!assets/**
+!web/
+!web/**
+web/node_modules/
+web/node_modules/**

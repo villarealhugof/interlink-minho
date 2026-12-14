@@ -1,6 +1,7 @@
 package pt.interlink;
 
 import org.apache.camel.CamelContext;
+import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 
@@ -11,6 +12,7 @@ import pt.interlink.classificacao.ClassificadorTransbordosB4;
 import pt.interlink.classificacao.RotaClassificacaoB4;
 
 import pt.interlink.pedido.PedidoCli;
+import pt.interlink.pedido.RotaSubmissaoPedido;
 
 import pt.interlink.persistencia.ConfiguracaoPostgres;
 import pt.interlink.persistencia.RepositorioPipelinePostgres;
@@ -31,7 +33,12 @@ import pt.interlink.suporte.RepositorioOfertaGtfs;
 import pt.interlink.suporte.RepositorioCriterios;
 import pt.interlink.suporte.RepositorioGeografiaPedonal;
 
+import pt.interlink.web.ServicoDemonstracaoWeb;
+import pt.interlink.web.ServidorWebInterlink;
+
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -77,6 +84,12 @@ public final class Pipeline {
                 new RepositorioPipelinePostgres(
                         ConfiguracaoPostgres.deAmbiente()
                 );
+
+        // Interface Web de Demonstração + API HTTP (COMP01 e COMP06 — tarefas 26 a 28)
+        if ("web".equals(componente)) {
+            iniciarServidorWeb(brokers, dados, repositorio);
+            return;
+        }
 
         RouteBuilder rota = switch (componente) {
 
@@ -227,6 +240,79 @@ public final class Pipeline {
 
         } finally {
             contexto.stop();
+        }
+    }
+
+    private static void iniciarServidorWeb(
+            String brokers,
+            Path dados,
+            RepositorioPipelinePostgres repositorio
+    ) throws Exception {
+        Path exemplos = Path.of(ambiente("EXEMPLOS_DIR", "exemplos"));
+        Path assets = Path.of(ambiente("ASSETS_DIR", "assets"));
+        int porta = Integer.parseInt(ambiente("WEB_PORT", "8080"));
+        String modoEnvio = ambiente("WEB_MODO_ENVIO", "kafka").toLowerCase(Locale.ROOT);
+
+        repositorio.inicializarEsquema();
+
+        CamelContext contextoWeb = new DefaultCamelContext();
+        ProducerTemplate producer;
+        ServicoDemonstracaoWeb.EnviadorMsg01 enviador;
+
+        if ("local".equals(modoEnvio)) {
+            producer = null;
+            enviador = ServicoDemonstracaoWeb.criarEnviadorPipelineLocal(
+                    repositorio, dados, Clock.systemUTC()
+            );
+        } else {
+            contextoWeb.addRoutes(RotaSubmissaoPedido.criarParaKafka(brokers));
+            contextoWeb.start();
+            producer = contextoWeb.createProducerTemplate();
+            enviador = msg01 -> producer.sendBody(RotaSubmissaoPedido.URI_ENTRADA, msg01);
+        }
+
+        ServicoDemonstracaoWeb servicoWeb = new ServicoDemonstracaoWeb(
+                repositorio,
+                enviador,
+                modoEnvio,
+                dados,
+                exemplos,
+                Clock.systemUTC()
+        );
+
+        ServidorWebInterlink servidor = new ServidorWebInterlink(
+                new InetSocketAddress("0.0.0.0", porta),
+                servicoWeb,
+                assets
+        );
+
+        CountDownLatch terminar = new CountDownLatch(1);
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                servidor.close();
+                if (producer != null) {
+                    producer.close();
+                }
+                contextoWeb.stop();
+            } catch (Exception e) {
+                System.err.println("Erro ao encerrar servidor web: " + e.getMessage());
+            } finally {
+                terminar.countDown();
+            }
+        }));
+
+        try {
+            servidor.iniciar();
+            System.out.println("Componente iniciado: web (http://localhost:" + servidor.porta() + ")");
+            System.out.println("Modo de transporte COMP01: " + modoEnvio + " (brokers: " + brokers + ")");
+            terminar.await();
+        } finally {
+            servidor.close();
+            if (producer != null) {
+                producer.close();
+            }
+            contextoWeb.stop();
         }
     }
 

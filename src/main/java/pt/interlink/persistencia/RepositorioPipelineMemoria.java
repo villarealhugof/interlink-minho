@@ -481,6 +481,14 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
     }
 
     @Override
+    public synchronized List<RegistoAnalise> listarAnalises() {
+        return analises.values().stream()
+                .sorted(Comparator.comparing(RegistoAnalise::criadoEm).reversed()
+                        .thenComparing(RegistoAnalise::analysisId))
+                .toList();
+    }
+
+    @Override
     public synchronized Optional<ResultadoAnalisePersistido> obterResultado(String analysisId) {
         return Optional.ofNullable(resultados.get(analysisId));
     }
@@ -558,6 +566,14 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
         return resultadosRealtime.values().stream()
                 .filter(r -> Objects.equals(analysisId, r.analysisId()))
                 .sorted(Comparator.comparing(ResultadoRealtimePersistido::persistidoEm)
+                        .thenComparing(ResultadoRealtimePersistido::reavaliacaoId))
+                .toList();
+    }
+
+    @Override
+    public synchronized List<ResultadoRealtimePersistido> listarResultadosRealtime() {
+        return resultadosRealtime.values().stream()
+                .sorted(Comparator.comparing(ResultadoRealtimePersistido::persistidoEm).reversed()
                         .thenComparing(ResultadoRealtimePersistido::reavaliacaoId))
                 .toList();
     }

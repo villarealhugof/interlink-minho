@@ -1,17 +1,30 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { api, classeEstadoAnalise, formatarDataHoraCurta } from '../api.js';
+import { ChevronDown, TriangleAlert, Check } from 'lucide-vue-next';
+import {
+  api,
+  normalizarTextoPesquisa,
+  varianteEstadoAnalise,
+  formatarDataHoraCurta
+} from '../api.js';
+import StatusBadge from './ui/StatusBadge.vue';
+import TechnicalDetails from './ui/TechnicalDetails.vue';
 
-const emit = defineEmits(['diagnostico-atualizado', 'abrir-resultado']);
+const emit = defineEmits(['diagnostico-atualizado', 'abrir-resultado', 'anunciar']);
 
+const subTab = ref('rejeicoes'); // 'rejeicoes' | 'analises'
 const diag = ref(null);
 const carregando = ref(false);
 const simulando = ref('');
 const erro = ref('');
 const resultadoSimulacao = ref(null);
+
+const pesquisaRejeicoes = ref('');
+const pesquisaAnalises = ref('');
 const filtroEstadoAnalise = ref('TODOS');
-const pesquisaTexto = ref('');
-const erroExpandidoId = ref('');
+
+const rejeicoesAbertas = ref(new Set());
+const analisesAbertas = ref(new Set());
 
 let timersPosSimulacao = [];
 
@@ -20,449 +33,566 @@ function limparTimersPosSimulacao() {
   timersPosSimulacao = [];
 }
 
-const analisesFiltradas = computed(() => {
-  const lista = diag.value?.analises || [];
-  const q = pesquisaTexto.value.trim().toLowerCase();
-  return lista.filter(a => {
-    if (filtroEstadoAnalise.value !== 'TODOS' && a.estadoCodigo !== filtroEstadoAnalise.value) {
-      return false;
-    }
-    if (!q) return true;
-    const alvo = [
-      a.analysisId,
-      a.estado,
-      a.pedido?.origemId,
-      a.pedido?.origemNome,
-      a.pedido?.destinoId,
-      a.pedido?.destinoNome
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return alvo.includes(q);
-  });
-});
-
-const ocorrenciasUnificadas = computed(() => {
-  const consolidados = (diag.value?.diagnosticosRejeitados || []).map(d => ({
-    idUnico: `DIAG-${d.ocorrencia?.errorId}`,
-    canal: 'ANALISE_REJEITADOS',
-    canalLabel: 'analise.rejeitados (Consolidado)',
-    registadoEm: d.registadoEm,
-    retencaoAte: d.retencaoAte,
-    chaveKafka: d.ocorrencia?.analysisId || d.ocorrencia?.errorId,
-    ocorrencia: d.ocorrencia
-  }));
-
-  const idsConsolidados = new Set(consolidados.map(c => c.ocorrencia?.errorId));
-
-  const pendentes = (diag.value?.ocorrenciasPendentes || [])
-    .filter(p => !idsConsolidados.has(p.ocorrencia?.errorId))
-    .map(p => ({
-      idUnico: `OUTBOX-${p.ocorrencia?.errorId}`,
-      canal: 'OUTBOX_PENDENTE',
-      canalLabel: 'Outbox PostgreSQL (Aguarda publicação)',
-      registadoEm: p.criadoEm,
-      retencaoAte: null,
-      chaveKafka: p.chaveKafka,
-      ocorrencia: p.ocorrencia
-    }));
-
-  return [...pendentes, ...consolidados];
-});
-
-function alternarExpansaoOcorrencia(idUnico) {
-  erroExpandidoId.value = erroExpandidoId.value === idUnico ? '' : idUnico;
-}
-
-function encurtarId(id, max = 18) {
+function encurtarId(id, max = 16) {
   if (!id) return '—';
   const s = String(id);
   return s.length > max ? `${s.slice(0, max)}…` : s;
 }
 
-async function carregarDiagnostico() {
-  carregando.value = true;
+const listaRejeicoes = computed(() => diag.value?.diagnosticosRejeitados || []);
+const listaPendentesOutbox = computed(() => diag.value?.ocorrenciasPendentes || []);
+const listaAnalises = computed(() => diag.value?.analises || []);
+
+const rejeicoesFiltradas = computed(() => {
+  const q = normalizarTextoPesquisa(pesquisaRejeicoes.value);
+  if (!q) return listaRejeicoes.value;
+  return listaRejeicoes.value.filter(d => {
+    const oc = d.ocorrencia || {};
+    const alvo = normalizarTextoPesquisa(
+      [oc.errorId, oc.analysisId, oc.code, oc.componentId, oc.reason].filter(Boolean).join(' ')
+    );
+    return alvo.includes(q);
+  });
+});
+
+const analisesFiltradas = computed(() => {
+  const q = normalizarTextoPesquisa(pesquisaAnalises.value);
+  return listaAnalises.value.filter(a => {
+    if (filtroEstadoAnalise.value !== 'TODOS' && a.estadoCodigo !== filtroEstadoAnalise.value) {
+      return false;
+    }
+    if (!q) return true;
+    const alvo = normalizarTextoPesquisa(
+      [
+        a.analysisId,
+        a.estado,
+        a.pedido?.origemId,
+        a.pedido?.origemNome,
+        a.pedido?.destinoId,
+        a.pedido?.destinoNome
+      ]
+        .filter(Boolean)
+        .join(' ')
+    );
+    return alvo.includes(q);
+  });
+});
+
+function alternarRejeicao(errorId) {
+  const novo = new Set(rejeicoesAbertas.value);
+  if (novo.has(errorId)) novo.delete(errorId);
+  else novo.add(errorId);
+  rejeicoesAbertas.value = novo;
+}
+
+function alternarAnalise(analysisId) {
+  const novo = new Set(analisesAbertas.value);
+  if (novo.has(analysisId)) novo.delete(analysisId);
+  else novo.add(analysisId);
+  analisesAbertas.value = novo;
+}
+
+async function carregarDiagnostico({ silencioso = false } = {}) {
+  if (!silencioso) carregando.value = true;
   erro.value = '';
   try {
     diag.value = await api.obterDiagnostico();
   } catch (e) {
-    erro.value = e.message || 'Falha ao consultar diagnóstico de persistência.';
+    erro.value = e.message || 'Não foi possível consultar os registos de diagnóstico.';
   } finally {
-    carregando.value = false;
+    if (!silencioso) carregando.value = false;
   }
 }
 
-function agendarAtualizacoesOutboxKafka() {
+function agendarAtualizacaoOutbox() {
   limparTimersPosSimulacao();
-  for (const atraso of [1500, 3500]) {
+  for (const atraso of [1500, 3800]) {
     const id = setTimeout(async () => {
-      await carregarDiagnostico();
+      await carregarDiagnostico({ silencioso: true });
       emit('diagnostico-atualizado');
     }, atraso);
     timersPosSimulacao.push(id);
   }
 }
 
-async function executarSimulacaoT03() {
-  simulando.value = 'T03';
+async function executarSimulacao(tipo) {
+  if (simulando.value) return;
+  simulando.value = tipo;
   erro.value = '';
   try {
-    resultadoSimulacao.value = await api.simularT03();
-    await carregarDiagnostico();
+    let resp;
+    if (tipo === 'T03') resp = await api.simularT03();
+    else if (tipo === 'T05') resp = await api.simularT05();
+    else resp = await api.simularEnvelopeDanificado();
+
+    resultadoSimulacao.value = resp;
+    await carregarDiagnostico({ silencioso: true });
     emit('diagnostico-atualizado');
+    emit('anunciar', `Simulação ${tipo} concluída.`);
+
+    if (tipo === 'T05' || tipo === 'T08') {
+      agendarAtualizacaoOutbox();
+    }
   } catch (e) {
-    erro.value = e.message || 'Erro ao simular cenário T03.';
+    erro.value = e.message || `Não foi possível executar a simulação ${tipo}.`;
   } finally {
     simulando.value = '';
   }
 }
 
-async function executarSimulacaoT05() {
-  simulando.value = 'T05';
-  erro.value = '';
-  try {
-    resultadoSimulacao.value = await api.simularT05();
-    await carregarDiagnostico();
-    emit('diagnostico-atualizado');
-    agendarAtualizacoesOutboxKafka();
-  } catch (e) {
-    erro.value = e.message || 'Erro ao simular cenário T05.';
-  } finally {
-    simulando.value = '';
-  }
-}
-
-async function executarSimulacaoDanificado() {
-  simulando.value = 'DANIFICADO';
-  erro.value = '';
-  try {
-    resultadoSimulacao.value = await api.simularEnvelopeDanificado();
-    await carregarDiagnostico();
-    emit('diagnostico-atualizado');
-    agendarAtualizacoesOutboxKafka();
-  } catch (e) {
-    erro.value = e.message || 'Erro ao simular envelope danificado.';
-  } finally {
-    simulando.value = '';
-  }
-}
-
-onMounted(carregarDiagnostico);
+onMounted(() => carregarDiagnostico());
 onUnmounted(limparTimersPosSimulacao);
 </script>
 
 <template>
-  <div style="display: flex; flex-direction: column; gap: 20px">
-    <!-- KPIs de Auditoria & Conformidade (Inspiração Audit Log & Compliance Dashboard) -->
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Total em PostgreSQL</div>
-        <div class="kpi-value">{{ diag?.resumo?.totalAnalises ?? 0 }}</div>
-        <div class="kpi-sub">Tabela <code>analises</code> (ret. 7 dias)</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-label">Concluídas (Imutáveis)</div>
-        <div class="kpi-value" style="color: var(--c-viable)">{{ diag?.resumo?.concluidas ?? 0 }}</div>
-        <div class="kpi-sub">Unicidade 1:1 em <code>resultados_analise</code></div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-label">Expiradas (SLA &gt; 60 s)</div>
-        <div class="kpi-value" style="color: var(--c-danger)">{{ diag?.resumo?.expiradas ?? 0 }}</div>
-        <div class="kpi-sub">Sem resultado parcial exposto</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-label">Outbox Pendente</div>
-        <div class="kpi-value" style="color: var(--c-warning-text)">{{ diag?.resumo?.pendentesOutbox ?? 0 }}</div>
-        <div class="kpi-sub"><code>ocorrencias_pendentes</code> → Kafka</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-label">analise.rejeitados</div>
-        <div class="kpi-value" style="color: var(--c-danger)">
-          {{ diag?.resumo?.diagnosticosRejeitados ?? 0 }}
-        </div>
-        <div class="kpi-sub"><code>diagnostico_rejeitados</code> (ret. 30 dias)</div>
+  <div class="stack-lg">
+    <div v-if="erro" class="notice notice-danger" role="alert">
+      <div class="notice-body">
+        <TriangleAlert :size="18" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
+        <span>{{ erro }}</span>
       </div>
     </div>
 
-    <!-- Consola de Injeção e Demonstração de Cenários de Integração (T03, T05, T08) -->
-    <section class="card">
-      <div class="card-header" style="margin-bottom: 12px">
-        <div>
-          <h2 class="card-title">Simulação Interativa de Resiliência, Idempotência e Expiração</h2>
-          <p class="card-subtitle">
-            Demonstração em 1 clique dos cenários de integração <code>T03</code> (duplicação pós-conclusão),
-            <code>T05</code> (expiração de <code>deadlineAt</code>) e <code>T08</code> (isolamento de envelope danificado)
+    <!-- Secção principal de consulta com separadores locais (abre em Rejeições) -->
+    <section class="panel stack-md">
+      <div class="panel-header mb-0">
+        <div class="local-tabs" role="tablist" aria-label="Listagens de diagnóstico">
+          <button
+            type="button"
+            role="tab"
+            class="local-tab-btn"
+            :class="{ active: subTab === 'rejeicoes' }"
+            :aria-selected="subTab === 'rejeicoes'"
+            aria-controls="painel-rejeicoes"
+            @click="subTab = 'rejeicoes'"
+          >
+            <span>Rejeições</span>
+            <span class="nav-count" :class="{ 'is-danger': listaRejeicoes.length > 0 }">
+              {{ listaRejeicoes.length }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="local-tab-btn"
+            :class="{ active: subTab === 'analises' }"
+            :aria-selected="subTab === 'analises'"
+            aria-controls="painel-analises-guardadas"
+            @click="subTab = 'analises'"
+          >
+            <span>Análises guardadas</span>
+            <span class="nav-count">{{ listaAnalises.length }}</span>
+          </button>
+        </div>
+
+        <div class="summary-strip">
+          <span>Concluídas: <strong>{{ diag?.resumo?.concluidas ?? 0 }}</strong></span>
+          <span>Expiradas: <strong>{{ diag?.resumo?.expiradas ?? 0 }}</strong></span>
+          <span>Pendentes na outbox: <strong>{{ listaPendentesOutbox.length }}</strong></span>
+        </div>
+      </div>
+
+      <!-- Separador 1: Rejeições (analise.rejeitados + outbox separada) -->
+      <div
+        v-if="subTab === 'rejeicoes'"
+        id="painel-rejeicoes"
+        role="tabpanel"
+        class="stack-md"
+      >
+        <div class="toolbar-inline mb-0">
+          <p class="section-sub mt-0">
+            Ocorrências consolidadas de <span class="mono">analise.rejeitados</span> (retenção de 30 dias).
+          </p>
+          <div class="toolbar-filters">
+            <label for="pesquisa-rejeicoes" class="sr-only">Pesquisar rejeições</label>
+            <input
+              id="pesquisa-rejeicoes"
+              v-model="pesquisaRejeicoes"
+              type="search"
+              class="field-input field-input-sm toolbar-search"
+              placeholder="Pesquisar por identificador ou motivo"
+            />
+          </div>
+        </div>
+
+        <!-- Ocorrências pendentes na outbox apresentadas de forma separada quando existem -->
+        <div v-if="listaPendentesOutbox.length > 0" class="notice notice-warning">
+          <div class="notice-body">
+            <TriangleAlert :size="18" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
+            <div>
+              <strong>{{ listaPendentesOutbox.length }} ocorrência(s) pendente(s) na outbox</strong>
+              <span> — aguardam publicação recuperável para <span class="mono">analise.rejeitados</span>.</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="carregando && !diag" class="section-sub">
+          A carregar ocorrências…
+        </div>
+
+        <div v-else-if="listaRejeicoes.length === 0" class="empty-state">
+          <div class="empty-state-title">Sem rejeições registadas</div>
+          <p class="empty-state-text">
+            Não existem ocorrências consolidadas no registo de diagnóstico de <span class="mono">analise.rejeitados</span>.
           </p>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" @click="carregarDiagnostico">
-          ↻ Atualizar Tabelas
+
+        <div v-else-if="rejeicoesFiltradas.length === 0" class="empty-state">
+          <div class="empty-state-title">Nenhuma ocorrência corresponde à pesquisa</div>
+          <p class="empty-state-text">
+            Não foram encontradas rejeições para «{{ pesquisaRejeicoes.trim() }}».
+          </p>
+        </div>
+
+        <div v-else class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Identificador</th>
+                <th>Análise / Chave</th>
+                <th>Componente</th>
+                <th>Registo</th>
+                <th>Motivo</th>
+                <th class="text-right">Detalhe</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="d in rejeicoesFiltradas" :key="d.ocorrencia?.errorId">
+                <tr>
+                  <td>
+                    <StatusBadge
+                      variant="danger"
+                      :label="d.ocorrencia?.code || 'REJEITADA'"
+                      icon="alert"
+                    />
+                  </td>
+                  <td class="mono" :title="d.ocorrencia?.errorId">
+                    {{ encurtarId(d.ocorrencia?.errorId, 16) }}
+                  </td>
+                  <td class="mono" :title="d.ocorrencia?.analysisId || d.ocorrencia?.errorId">
+                    {{ encurtarId(d.ocorrencia?.analysisId || d.ocorrencia?.errorId, 18) }}
+                    <div v-if="!d.ocorrencia?.analysisId" class="cell-secondary">
+                      Chave por errorId
+                    </div>
+                  </td>
+                  <td class="mono">{{ d.ocorrencia?.componentId || '—' }}</td>
+                  <td class="tnum nowrap">{{ formatarDataHoraCurta(d.registadoEm) }}</td>
+                  <td class="reason-cell">{{ d.ocorrencia?.reason || '—' }}</td>
+                  <td>
+                    <div class="table-actions">
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :aria-expanded="rejeicoesAbertas.has(d.ocorrencia?.errorId)"
+                        @click="alternarRejeicao(d.ocorrencia?.errorId)"
+                      >
+                        <span>{{ rejeicoesAbertas.has(d.ocorrencia?.errorId) ? 'Ocultar' : 'Detalhes' }}</span>
+                        <ChevronDown
+                          :size="15"
+                          :stroke-width="1.8"
+                          class="tech-details-chevron"
+                          :class="{ open: rejeicoesAbertas.has(d.ocorrencia?.errorId) }"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="rejeicoesAbertas.has(d.ocorrencia?.errorId)" class="detail-row">
+                  <td colspan="7" class="detail-cell">
+                    <div class="stack-md">
+                      <dl class="meta-dl">
+                        <div>
+                          <dt>errorId completo</dt>
+                          <dd class="mono">{{ d.ocorrencia?.errorId }}</dd>
+                        </div>
+                        <div>
+                          <dt>analysisId</dt>
+                          <dd class="mono">{{ d.ocorrencia?.analysisId || 'Ausente (envelope danificado)' }}</dd>
+                        </div>
+                        <div>
+                          <dt>Origem da mensagem</dt>
+                          <dd class="mono">
+                            {{ d.ocorrencia?.source?.topic }} · partição {{ d.ocorrencia?.source?.partition }} · offset {{ d.ocorrencia?.source?.offset }}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Retenção até</dt>
+                          <dd class="tnum">{{ formatarDataHoraCurta(d.retencaoAte) }}</dd>
+                        </div>
+                      </dl>
+                      <pre class="json-block">{{ JSON.stringify(d.ocorrencia, null, 2) }}</pre>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tabela dedicada de pendentes da outbox, se existirem -->
+        <TechnicalDetails
+          v-if="listaPendentesOutbox.length > 0"
+          :label="`Ver ocorrências pendentes na outbox (${listaPendentesOutbox.length})`"
+          open-label="Ocultar ocorrências pendentes"
+        >
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Chave Kafka</th>
+                  <th>Estado publicação</th>
+                  <th>Criado em</th>
+                  <th>Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in listaPendentesOutbox" :key="p.ocorrencia?.errorId">
+                  <td class="mono">{{ p.ocorrencia?.code }}</td>
+                  <td class="mono" :title="p.chaveKafka">{{ encurtarId(p.chaveKafka, 20) }}</td>
+                  <td><StatusBadge variant="warning" :label="p.estadoPublicacao" icon="dot" /></td>
+                  <td class="tnum nowrap">{{ formatarDataHoraCurta(p.criadoEm) }}</td>
+                  <td>{{ p.ocorrencia?.reason }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </TechnicalDetails>
+      </div>
+
+      <!-- Separador 2: Análises guardadas em PostgreSQL -->
+      <div
+        v-else
+        id="painel-analises-guardadas"
+        role="tabpanel"
+        class="stack-md"
+      >
+        <div class="toolbar-inline mb-0">
+          <p class="section-sub mt-0">
+            Registo de ciclo de vida e persistência na tabela <span class="mono">analises</span>.
+          </p>
+          <div class="toolbar-filters">
+            <label for="pesquisa-analises" class="sr-only">Pesquisar análises</label>
+            <input
+              id="pesquisa-analises"
+              v-model="pesquisaAnalises"
+              type="search"
+              class="field-input field-input-sm toolbar-search"
+              placeholder="Pesquisar por ID ou paragem"
+            />
+            <label for="filtro-estado" class="sr-only">Filtrar por estado</label>
+            <select
+              id="filtro-estado"
+              v-model="filtroEstadoAnalise"
+              class="field-select field-select-sm"
+            >
+              <option value="TODOS">Todos os estados</option>
+              <option value="CONCLUIDA">Concluída</option>
+              <option value="EXPIRADA">Expirada</option>
+              <option value="PENDENTE">Pendente</option>
+              <option value="EM_PROCESSAMENTO">Em processamento</option>
+              <option value="A_PERSISTIR">A persistir</option>
+            </select>
+          </div>
+        </div>
+
+        <div v-if="carregando && !diag" class="section-sub">
+          A carregar análises guardadas…
+        </div>
+
+        <div v-else-if="listaAnalises.length === 0" class="empty-state">
+          <div class="empty-state-title">Sem análises guardadas</div>
+          <p class="empty-state-text">
+            Ainda não foram persistidas análises na base de dados.
+          </p>
+        </div>
+
+        <div v-else-if="analisesFiltradas.length === 0" class="empty-state">
+          <div class="empty-state-title">Nenhuma análise corresponde aos filtros</div>
+          <p class="empty-state-text">
+            Ajuste o termo de pesquisa ou o filtro de estado para consultar outros registos.
+          </p>
+        </div>
+
+        <div v-else class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Percurso</th>
+                <th>Identificador</th>
+                <th>Estado</th>
+                <th>Última etapa</th>
+                <th>Submetida em</th>
+                <th class="text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="a in analisesFiltradas" :key="a.analysisId">
+                <tr>
+                  <td>
+                    <div class="cell-primary">
+                      {{ a.pedido?.origemNome || `Paragem ${a.pedido?.origemId}` }}
+                      para
+                      {{ a.pedido?.destinoNome || `Paragem ${a.pedido?.destinoId}` }}
+                    </div>
+                    <div class="cell-secondary mono">
+                      {{ a.pedido?.origemId }} para {{ a.pedido?.destinoId }}
+                    </div>
+                  </td>
+                  <td class="mono" :title="a.analysisId">{{ encurtarId(a.analysisId, 16) }}</td>
+                  <td>
+                    <StatusBadge
+                      :variant="varianteEstadoAnalise(a.estado)"
+                      :label="a.estado"
+                      :icon="a.estadoCodigo === 'CONCLUIDA' ? 'check' : a.estadoCodigo === 'EXPIRADA' || a.estadoCodigo === 'FALHADA' ? 'alert' : 'dot'"
+                    />
+                  </td>
+                  <td class="mono">{{ a.ultimaEtapaConcluida }} ({{ a.ultimaSequencia }})</td>
+                  <td class="tnum nowrap">{{ formatarDataHoraCurta(a.criadoEm) }}</td>
+                  <td>
+                    <div class="table-actions">
+                      <button
+                        v-if="a.temResultado"
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        @click="emit('abrir-resultado', a.analysisId)"
+                      >
+                        Ver resultado
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :aria-expanded="analisesAbertas.has(a.analysisId)"
+                        @click="alternarAnalise(a.analysisId)"
+                      >
+                        <span>{{ analisesAbertas.has(a.analysisId) ? 'Ocultar' : 'Detalhes' }}</span>
+                        <ChevronDown
+                          :size="15"
+                          :stroke-width="1.8"
+                          class="tech-details-chevron"
+                          :class="{ open: analisesAbertas.has(a.analysisId) }"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="analisesAbertas.has(a.analysisId)" class="detail-row">
+                  <td colspan="6" class="detail-cell">
+                    <dl class="meta-dl">
+                      <div>
+                        <dt>analysisId completo</dt>
+                        <dd class="mono">{{ a.analysisId }}</dd>
+                      </div>
+                      <div>
+                        <dt>Versões</dt>
+                        <dd class="mono">{{ a.ofertaVersion }} · critérios {{ a.criteriosVersion }}</dd>
+                      </div>
+                      <div>
+                        <dt>Prazo limite (deadlineAt)</dt>
+                        <dd class="tnum">{{ formatarDataHoraCurta(a.deadlineAt) }}</dd>
+                      </div>
+                      <div>
+                        <dt>Concluída em</dt>
+                        <dd class="tnum">{{ formatarDataHoraCurta(a.concluidoEm) }}</dd>
+                      </div>
+                      <div>
+                        <dt>Retenção até</dt>
+                        <dd class="tnum">{{ formatarDataHoraCurta(a.retencaoAte) }}</dd>
+                      </div>
+                    </dl>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Painel dedicado de simulação (isolado, com aviso claro, nunca dispara automaticamente) -->
+    <section class="panel" aria-labelledby="titulo-simular-ocorrencia">
+      <h2 id="titulo-simular-ocorrencia">Simular ocorrência</h2>
+      <p class="section-sub">
+        Executa cenários de verificação de idempotência e rejeição em COMP06. Estas ações podem criar registos em PostgreSQL e no tópico <span class="mono">analise.rejeitados</span>.
+      </p>
+
+      <div class="sim-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="!!simulando"
+          @click="executarSimulacao('T03')"
+        >
+          {{ simulando === 'T03' ? 'A executar T03…' : 'Mensagem repetida (T03)' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="!!simulando"
+          @click="executarSimulacao('T05')"
+        >
+          {{ simulando === 'T05' ? 'A executar T05…' : 'Prazo expirado (T05)' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="!!simulando"
+          @click="executarSimulacao('T08')"
+        >
+          {{ simulando === 'T08' ? 'A executar T08…' : 'Envelope danificado (T08)' }}
         </button>
       </div>
 
-      <div style="display: flex; gap: 10px; flex-wrap: wrap">
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="!!simulando"
-          @click="executarSimulacaoT03"
-        >
-          {{
-            simulando === 'T03'
-              ? 'A simular T03…'
-              : '⚡ Simular T03 · Duplicação MSG05 Após Conclusão'
-          }}
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-danger-outline"
-          :disabled="!!simulando"
-          @click="executarSimulacaoT05"
-        >
-          {{
-            simulando === 'T05'
-              ? 'A simular T05…'
-              : '⏱ Simular T05 · Prazo Expirado (PRAZO_EXPIRADO)'
-          }}
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-warning-outline"
-          :disabled="!!simulando"
-          @click="executarSimulacaoDanificado"
-        >
-          {{
-            simulando === 'DANIFICADO'
-              ? 'A simular…'
-              : '⚠ Simular T08 · Envelope Danificado (chave = errorId)'
-          }}
-        </button>
-      </div>
-
-      <!-- Resultado estruturado da última simulação executada -->
       <div
         v-if="resultadoSimulacao"
-        class="alert-banner"
-        :class="resultadoSimulacao.cenario === 'T03' ? 'success' : 'info'"
-        style="margin-top: 14px"
+        class="notice mt-4"
+        :class="resultadoSimulacao.cenario === 'T03' ? 'notice-viable' : 'notice-info'"
+        role="status"
       >
-        <div style="font-size: 12.5px">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px">
-            <span class="badge badge-primary mono">Cenário {{ resultadoSimulacao.cenario }}</span>
-            <span class="badge badge-neutral mono">Decisão COMP06: {{ resultadoSimulacao.decisao }}</span>
-            <span v-if="resultadoSimulacao.analysisId" class="mono">
-              analysisId: <strong>{{ resultadoSimulacao.analysisId }}</strong>
-            </span>
-            <span v-if="resultadoSimulacao.errorId" class="badge badge-danger mono">
-              errorId: {{ resultadoSimulacao.errorId }} ({{ resultadoSimulacao.code }})
-            </span>
-          </div>
-          <div style="color: var(--c-heading)">
-            {{ resultadoSimulacao.detalhe }}
-            <template v-if="resultadoSimulacao.contagemResultadosPersistidos !== undefined">
-              · Registos em <code>resultados_analise</code> para esta análise:
-              <strong>{{ resultadoSimulacao.contagemResultadosPersistidos }}</strong>.
-            </template>
+        <div class="notice-body">
+          <Check
+            v-if="resultadoSimulacao.cenario === 'T03'"
+            :size="18"
+            :stroke-width="2"
+            class="notice-icon"
+            aria-hidden="true"
+          />
+          <TriangleAlert
+            v-else
+            :size="18"
+            :stroke-width="1.8"
+            class="notice-icon"
+            aria-hidden="true"
+          />
+          <div class="stack-sm">
+            <div>
+              <strong>Cenário {{ resultadoSimulacao.cenario }}</strong> —
+              decisão <span class="mono">{{ resultadoSimulacao.decisao }}</span>
+              <template v-if="resultadoSimulacao.analysisId">
+                · análise <span class="mono">{{ resultadoSimulacao.analysisId }}</span>
+              </template>
+              <template v-if="resultadoSimulacao.errorId">
+                · ocorrência <span class="mono">{{ resultadoSimulacao.errorId }}</span> ({{ resultadoSimulacao.code }})
+              </template>
+            </div>
+            <div>
+              {{ resultadoSimulacao.detalhe }}
+              <template v-if="resultadoSimulacao.contagemResultadosPersistidos !== undefined">
+                Registos em <span class="mono">resultados_analise</span>:
+                <strong class="tnum">{{ resultadoSimulacao.contagemResultadosPersistidos }}</strong>.
+              </template>
+            </div>
           </div>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" @click="resultadoSimulacao = null">
+        <button type="button" class="btn btn-secondary btn-sm" @click="resultadoSimulacao = null">
           Fechar
         </button>
-      </div>
-    </section>
-
-    <div v-if="erro" class="alert-banner error">{{ erro }}</div>
-
-    <!-- Secção 1: Ocorrências de analise.rejeitados e Outbox Recuperável -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">
-            Registo de Rejeições e Canal de Diagnóstico (<code>analise.rejeitados</code>)
-          </h2>
-          <p class="card-subtitle">
-            Combina o consumidor idempotente <code>diagnostico_rejeitados</code> (por <code>errorId</code>) e a outbox
-            transacional <code>ocorrencias_pendentes</code> para recuperação pós-falha
-          </p>
-        </div>
-        <span
-          class="badge"
-          :class="ocorrenciasUnificadas.length > 0 ? 'badge-danger-solid' : 'badge-viable'"
-        >
-          {{ ocorrenciasUnificadas.length }} ocorrência(s)
-        </span>
-      </div>
-
-      <div
-        v-if="ocorrenciasUnificadas.length === 0"
-        style="
-          padding: 24px;
-          text-align: center;
-          background: var(--c-surface-alt);
-          border: 1px dashed var(--c-border-strong);
-          border-radius: 10px;
-          color: var(--c-muted);
-        "
-      >
-        Nenhuma rejeição registada até ao momento. Utilize o botão <strong>Simular T05</strong> acima para demonstrar a
-        transição para <code>Expirada</code> e publicação em <code>analise.rejeitados</code>.
-      </div>
-
-      <div v-else class="table-wrap">
-        <table class="audit-table">
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>errorId</th>
-              <th>Chave Kafka / analysisId</th>
-              <th>Componente</th>
-              <th>Canal / Persistência</th>
-              <th>Instante</th>
-              <th>Motivo (reason)</th>
-              <th>Payload</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="item in ocorrenciasUnificadas" :key="item.idUnico">
-              <tr>
-                <td>
-                  <span class="badge badge-danger-solid mono">{{ item.ocorrencia?.code }}</span>
-                </td>
-                <td class="mono" :title="item.ocorrencia?.errorId">
-                  {{ encurtarId(item.ocorrencia?.errorId, 16) }}
-                </td>
-                <td class="mono" :title="item.chaveKafka">
-                  <strong>{{ encurtarId(item.chaveKafka, 20) }}</strong>
-                  <div v-if="!item.ocorrencia?.analysisId" style="font-size: 10.5px; color: var(--c-warning-text)">
-                    (sem analysisId → chave = errorId)
-                  </div>
-                </td>
-                <td>
-                  <span class="badge badge-neutral mono">{{ item.ocorrencia?.componentId || '—' }}</span>
-                </td>
-                <td>
-                  <span
-                    class="badge"
-                    :class="item.canal === 'ANALISE_REJEITADOS' ? 'badge-danger' : 'badge-warning-solid'"
-                  >
-                    {{ item.canalLabel }}
-                  </span>
-                </td>
-                <td class="mono">{{ formatarDataHoraCurta(item.registadoEm) }}</td>
-                <td style="max-width: 340px">{{ item.ocorrencia?.reason }}</td>
-                <td>
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm"
-                    @click="alternarExpansaoOcorrencia(item.idUnico)"
-                  >
-                    {{ erroExpandidoId === item.idUnico ? '▾ Fechar' : '▸ JSON' }}
-                  </button>
-                </td>
-              </tr>
-              <tr v-if="erroExpandidoId === item.idUnico">
-                <td colspan="8" style="background: #F4F7F8">
-                  <pre class="json-viewer">{{ JSON.stringify(item.ocorrencia, null, 2) }}</pre>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Secção 2: Tabela de Análises Persistidas em PostgreSQL -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Análises Persistidas em PostgreSQL (Tabela <code>analises</code>)</h2>
-          <p class="card-subtitle">
-            Controlo de estado, última etapa concluída, versão de oferta/critérios e prazo global <code>deadlineAt</code>
-          </p>
-        </div>
-
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
-          <input
-            v-model="pesquisaTexto"
-            type="search"
-            class="form-control"
-            style="width: 220px; padding: 6px 10px; font-size: 12.5px"
-            placeholder="Filtrar por ID ou paragem…"
-          />
-          <select
-            v-model="filtroEstadoAnalise"
-            class="form-control"
-            style="width: 175px; padding: 6px 10px; font-size: 12.5px"
-          >
-            <option value="TODOS">Todos os estados</option>
-            <option value="CONCLUIDA">Concluída</option>
-            <option value="EXPIRADA">Expirada</option>
-            <option value="PENDENTE">Pendente</option>
-            <option value="EM_PROCESSAMENTO">Em processamento</option>
-            <option value="A_PERSISTIR">A persistir</option>
-          </select>
-        </div>
-      </div>
-
-      <div v-if="analisesFiltradas.length === 0" style="padding: 20px; text-align: center; color: var(--c-muted)">
-        Nenhuma análise corresponde aos critérios de filtro selecionados.
-      </div>
-
-      <div v-else class="table-wrap">
-        <table class="audit-table">
-          <thead>
-            <tr>
-              <th>analysisId</th>
-              <th>Estado</th>
-              <th>Última Etapa (Seq.)</th>
-              <th>Origem → Destino</th>
-              <th>Versões</th>
-              <th>Criado em</th>
-              <th>deadlineAt</th>
-              <th>Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="a in analisesFiltradas" :key="a.analysisId">
-              <td class="mono">{{ a.analysisId }}</td>
-              <td>
-                <span class="badge" :class="classeEstadoAnalise(a.estado)">{{ a.estado }}</span>
-              </td>
-              <td class="mono">
-                {{ a.ultimaEtapaConcluida }} (seq {{ a.ultimaSequencia }})
-              </td>
-              <td>
-                <strong>{{ a.pedido?.origemNome || a.pedido?.origemId }}</strong>
-                <span class="mono" style="color: var(--c-muted)"> (#{{ a.pedido?.origemId }})</span>
-                →
-                <strong>{{ a.pedido?.destinoNome || a.pedido?.destinoId }}</strong>
-                <span class="mono" style="color: var(--c-muted)"> (#{{ a.pedido?.destinoId }})</span>
-              </td>
-              <td class="mono">
-                {{ a.ofertaVersion }} · v{{ a.criteriosVersion }}
-              </td>
-              <td class="mono">{{ formatarDataHoraCurta(a.criadoEm) }}</td>
-              <td class="mono">{{ formatarDataHoraCurta(a.deadlineAt) }}</td>
-              <td>
-                <button
-                  v-if="a.temResultado"
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  @click="emit('abrir-resultado', a.analysisId)"
-                >
-                  Abrir Resultado →
-                </button>
-                <span v-else style="font-size: 11.5px; color: var(--c-muted)">Sem resultado</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </section>
   </div>

@@ -1,5 +1,17 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import {
+  Route,
+  List,
+  History,
+  ClipboardList,
+  RefreshCw,
+  ChevronDown,
+  SlidersHorizontal,
+  Menu,
+  X,
+  TriangleAlert
+} from 'lucide-vue-next';
 import { api } from './api.js';
 import NovaAnaliseView from './components/NovaAnaliseView.vue';
 import ResultadoExplicacaoView from './components/ResultadoExplicacaoView.vue';
@@ -10,96 +22,152 @@ const activeTab = ref('nova-analise');
 const selectedAnalysisId = ref('');
 const estadoSistema = ref(null);
 const paragens = ref([]);
+const carregandoParagens = ref(true);
+const erroCatalogoParagens = ref(false);
+
+const apiStatus = ref('connecting'); // 'connecting' | 'ok' | 'error'
 const erroGlobal = ref('');
 const carregandoEstado = ref(false);
+const dadosTecnicosAbertos = ref(false);
+const menuMovelAberto = ref(false);
+const anuncioAcessivel = ref('');
 
 let timerEstado = null;
 
-const tabs = computed(() => {
-  const c = estadoSistema.value?.contadores || {};
-  const rejeicoesTotal = (c.diagnosticosRejeitados || 0) + (c.pendentesOutbox || 0);
+function anunciar(mensagem) {
+  if (!mensagem) return;
+  anuncioAcessivel.value = '';
+  requestAnimationFrame(() => {
+    anuncioAcessivel.value = mensagem;
+  });
+}
+
+const navItems = computed(() => {
+  const c = estadoSistema.value?.contadores;
   return [
     {
       id: 'nova-analise',
-      num: '01',
-      titulo: 'Nova Análise',
-      subtitulo: 'COMP01 · Pedido & Progresso',
-      contador: c.emCurso > 0 ? `${c.emCurso} ativa` : null,
-      alerta: false
+      label: 'Nova análise',
+      icon: Route,
+      count: c && c.emCurso > 0 ? c.emCurso : null,
+      countTone: 'active',
+      countAria: c && c.emCurso > 0 ? `${c.emCurso} em curso` : ''
     },
     {
       id: 'resultado',
-      num: '02',
-      titulo: 'Resultado e Explicação',
-      subtitulo: 'COMP04–06 · Oferta Planeada',
-      contador: c.concluidas ?? 0,
-      alerta: false
+      label: 'Resultados',
+      icon: List,
+      count: null,
+      countTone: 'neutral',
+      countAria: ''
     },
     {
       id: 'realtime',
-      num: '03',
-      titulo: 'Reavaliação Realtime',
-      subtitulo: 'Inc. 2 · Captura 2026-10-19',
-      contador: c.reavaliacoesRealtime ?? 0,
-      alerta: false
+      label: 'Reavaliação',
+      icon: History,
+      count: null,
+      countTone: 'neutral',
+      countAria: ''
     },
     {
       id: 'diagnostico',
-      num: '04',
-      titulo: 'Diagnóstico e Rejeições',
-      subtitulo: 'PostgreSQL & analise.rejeitados',
-      contador: rejeicoesTotal,
-      alerta: rejeicoesTotal > 0
+      label: 'Diagnóstico',
+      icon: ClipboardList,
+      count: c && c.diagnosticosRejeitados > 0 ? c.diagnosticosRejeitados : null,
+      countTone: 'danger',
+      countAria: c && c.diagnosticosRejeitados > 0 ? `${c.diagnosticosRejeitados} rejeições` : ''
     }
   ];
 });
 
-const metaTabAtual = computed(() => {
-  switch (activeTab.value) {
-    case 'nova-analise':
-      return {
-        titulo: 'Submissão de Pedido e Acompanhamento Assíncrono',
-        subtitulo: 'COMP01 → Pipeline B (B1 Seleção · B2 Pesquisa · B3 Avaliação · B4 Classificação · COMP06 Persistência)'
-      };
-    case 'resultado':
-      return {
-        titulo: 'Resultado da Análise e Explicação Técnica de Transbordos',
-        subtitulo: 'Decomposição de alternativas sobre horários teóricos planeados (RB02, RB03, RB04, RB06 e RB07)'
-      };
-    case 'realtime':
-      return {
-        titulo: 'Reavaliação Operacional Offline (GTFS-Realtime)',
-        subtitulo: 'Comparação lado a lado Planeado vs. Previsto sobre a captura real TUB de 2026-10-19 17:27:08 WEST'
-      };
-    case 'diagnostico':
-      return {
-        titulo: 'Auditoria de Persistência, Idempotência e Rejeições',
-        subtitulo: 'Monitorização de estado em PostgreSQL, tópico analise.rejeitados e simulações T03 / T05'
-      };
-    default:
-      return { titulo: 'InterLink Minho', subtitulo: '' };
-  }
+const tituloPagina = computed(() => {
+  const item = navItems.value.find(i => i.id === activeTab.value);
+  return item ? item.label : 'InterLink Minho';
 });
 
-async function atualizarEstadoGlobal() {
+const rotuloEstadoApi = computed(() => {
+  if (apiStatus.value === 'ok') return 'API disponível';
+  if (apiStatus.value === 'error') return 'Ligação interrompida';
+  return 'A ligar…';
+});
+
+const resumoTecnico = computed(() => {
+  const e = estadoSistema.value;
+  if (!e) {
+    return {
+      origemDados: 'Valores por omissão (sem resposta da API)',
+      transporte: 'Indisponível',
+      oferta: 'TUB-2026-v1 (omissão)',
+      criterios: '1.0 · 120 s / 1200 s (omissão)',
+      prazo: '60 s (omissão)',
+      schema: '1.0 (omissão)',
+      paragens: erroCatalogoParagens.value ? 'Indisponível' : 'A carregar…'
+    };
+  }
+  const crit = e.criterios;
+  return {
+    origemDados: 'Dados recebidos da API',
+    transporte: e.modoTransporte ? String(e.modoTransporte).toUpperCase() : 'Não indicado',
+    oferta: e.ofertaPlaneadaVersion || 'Não indicada',
+    criterios: crit
+      ? `${crit.criteriosVersion} · mín. ${crit.tempoMinimoSeg} s · espera ${crit.limiarEsperaProlongadaSeg} s`
+      : e.criteriosVersion || 'Não indicados',
+    prazo: e.prazoGlobalSeg != null ? `${e.prazoGlobalSeg} s` : 'Não indicado',
+    schema: e.schemaVersion || 'Não indicada',
+    paragens: e.totalParagensCatalogadas != null ? String(e.totalParagensCatalogadas) : String(paragens.value.length)
+  };
+});
+
+async function atualizarEstadoGlobal({ manual = false } = {}) {
+  const estadoAnterior = apiStatus.value;
   try {
     carregandoEstado.value = true;
     estadoSistema.value = await api.obterEstado();
+    apiStatus.value = 'ok';
     erroGlobal.value = '';
+    if (estadoAnterior === 'error') {
+      anunciar('Ligação à API restabelecida.');
+    } else if (manual) {
+      anunciar('Estado atualizado.');
+    }
   } catch (e) {
-    erroGlobal.value = e.message || 'Não foi possível contactar a API HTTP do Pipeline B.';
+    apiStatus.value = 'error';
+    erroGlobal.value = e.message || 'Não foi possível contactar a API HTTP.';
+    if (estadoAnterior !== 'error') {
+      anunciar('Ligação à API interrompida.');
+    }
   } finally {
     carregandoEstado.value = false;
   }
 }
 
 async function carregarCatalogoParagens() {
+  carregandoParagens.value = true;
+  erroCatalogoParagens.value = false;
   try {
     const res = await api.listarParagens('', 2500);
     paragens.value = res.paragens || [];
+    if (paragens.value.length === 0) {
+      erroCatalogoParagens.value = true;
+    }
   } catch {
     paragens.value = [];
+    erroCatalogoParagens.value = true;
+  } finally {
+    carregandoParagens.value = false;
   }
+}
+
+async function atualizarTudoManual() {
+  await Promise.all([
+    atualizarEstadoGlobal({ manual: true }),
+    erroCatalogoParagens.value ? carregarCatalogoParagens() : Promise.resolve()
+  ]);
+}
+
+function selecionarSeparador(tabId) {
+  activeTab.value = tabId;
+  menuMovelAberto.value = false;
 }
 
 function abrirResultadoAnalise(analysisId) {
@@ -107,16 +175,18 @@ function abrirResultadoAnalise(analysisId) {
     selectedAnalysisId.value = analysisId;
   }
   activeTab.value = 'resultado';
+  menuMovelAberto.value = false;
   atualizarEstadoGlobal();
 }
 
 function irParaNovaAnalise() {
   activeTab.value = 'nova-analise';
+  menuMovelAberto.value = false;
 }
 
 onMounted(async () => {
   await Promise.all([atualizarEstadoGlobal(), carregarCatalogoParagens()]);
-  timerEstado = setInterval(atualizarEstadoGlobal, 5000);
+  timerEstado = setInterval(() => atualizarEstadoGlobal(), 5000);
 });
 
 onUnmounted(() => {
@@ -126,115 +196,216 @@ onUnmounted(() => {
 
 <template>
   <div class="app-shell">
-    <!-- Barra Lateral Institucional (Pentágono Urbano) -->
-    <aside class="sidebar">
-      <div class="brand-card">
-        <div class="brand-logo-wrap">
-          <img
-            src="/assets/pentagono-urbano-logo.png"
-            alt="Logótipo Pentágono Urbano"
-            class="brand-logo"
-          />
-        </div>
-        <div>
-          <div class="brand-title">InterLink Minho</div>
-          <div class="brand-subtitle">Pentágono Urbano</div>
-          <div class="brand-tag">Protótipo M3 · Pipeline B</div>
+    <!-- Região acessível para anúncios de transições relevantes -->
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ anuncioAcessivel }}</div>
+
+    <!-- Barra lateral (desktop >= 1200 px e rail compacto 768–1199 px) -->
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="brand-header">
+        <img
+          src="/assets/pentagono-urbano-logo.png"
+          alt="Pentágono Urbano"
+          class="brand-logo"
+        />
+        <div class="brand-text">
+          <div class="brand-name">InterLink Minho</div>
+          <div class="brand-org">Pentágono Urbano</div>
         </div>
       </div>
 
-      <div class="nav-section-label">Separadores de Demonstração</div>
-      <nav class="nav-list" aria-label="Navegação principal">
+      <nav class="nav-list" aria-label="Vistas da aplicação">
         <button
-          v-for="tab in tabs"
-          :key="tab.id"
+          v-for="item in navItems"
+          :key="item.id"
           type="button"
-          class="nav-btn"
-          :class="{ active: activeTab === tab.id }"
-          @click="activeTab = tab.id"
+          class="nav-item"
+          :class="{ active: activeTab === item.id }"
+          :aria-current="activeTab === item.id ? 'page' : undefined"
+          @click="selecionarSeparador(item.id)"
         >
-          <span class="nav-btn-left">
-            <span class="nav-step-index">{{ tab.num }}</span>
-            <span>
-              <span class="nav-btn-title">{{ tab.titulo }}</span>
-              <span class="nav-btn-sub">{{ tab.subtitulo }}</span>
-            </span>
+          <span class="nav-item-main">
+            <component :is="item.icon" :size="19" :stroke-width="1.8" class="nav-icon" aria-hidden="true" />
+            <span class="nav-label">{{ item.label }}</span>
           </span>
           <span
-            v-if="tab.contador !== null && tab.contador !== undefined"
-            class="nav-counter"
-            :class="{ alert: tab.alerta && activeTab !== tab.id }"
+            v-if="item.count !== null"
+            class="nav-count"
+            :class="{
+              'is-danger': item.countTone === 'danger',
+              'is-active': item.countTone === 'active'
+            }"
+            :aria-label="item.countAria"
           >
-            {{ tab.contador }}
+            {{ item.count }}
           </span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="gov-box">
-          <div class="gov-box-header">
-            <span>Governação &amp; Versões</span>
-            <span
-              class="status-dot"
-              :class="{ offline: !!erroGlobal }"
-              :title="erroGlobal ? 'API indisponível' : 'API & Persistência ativas'"
-            ></span>
+        <button
+          type="button"
+          class="tech-footer-btn"
+          :aria-expanded="dadosTecnicosAbertos"
+          aria-controls="painel-dados-tecnicos"
+          @click="dadosTecnicosAbertos = !dadosTecnicosAbertos"
+        >
+          <span class="tech-footer-btn-left">
+            <SlidersHorizontal :size="17" :stroke-width="1.75" aria-hidden="true" />
+            <span>Dados técnicos</span>
+          </span>
+          <ChevronDown
+            :size="16"
+            :stroke-width="1.75"
+            class="tech-details-chevron"
+            :class="{ open: dadosTecnicosAbertos }"
+            aria-hidden="true"
+          />
+        </button>
+
+        <div v-if="dadosTecnicosAbertos" id="painel-dados-tecnicos" class="tech-footer-panel">
+          <div class="tech-kv">
+            <span class="tech-kv-label">Protótipo</span>
+            <span class="tech-kv-val">M3 · Pipeline B</span>
           </div>
-          <div class="gov-row">
-            <span>Transporte</span>
-            <strong>{{ estadoSistema?.modoTransporte?.toUpperCase() || '—' }}</strong>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Transporte</span>
+            <span class="tech-kv-val mono">{{ resumoTecnico.transporte }}</span>
           </div>
-          <div class="gov-row">
-            <span>Oferta GTFS</span>
-            <strong>{{ estadoSistema?.ofertaPlaneadaVersion || 'TUB-2026-v1' }}</strong>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Oferta GTFS</span>
+            <span class="tech-kv-val mono">{{ resumoTecnico.oferta }}</span>
           </div>
-          <div class="gov-row">
-            <span>Critérios (COMP09)</span>
-            <strong>v{{ estadoSistema?.criteriosVersion || '1.0' }} (120s / 1200s)</strong>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Critérios</span>
+            <span class="tech-kv-val">{{ resumoTecnico.criterios }}</span>
           </div>
-          <div class="gov-row">
-            <span>SLA Global</span>
-            <strong>{{ estadoSistema?.prazoGlobalSeg || 60 }} s (deadlineAt)</strong>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Prazo global</span>
+            <span class="tech-kv-val tnum">{{ resumoTecnico.prazo }}</span>
           </div>
-          <div class="gov-row">
-            <span>Paragens TUB</span>
-            <strong>{{ estadoSistema?.totalParagensCatalogadas || paragens.length || '—' }}</strong>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Mensagens</span>
+            <span class="tech-kv-val mono">v{{ resumoTecnico.schema }}</span>
           </div>
+          <div class="tech-kv">
+            <span class="tech-kv-label">Catálogo</span>
+            <span class="tech-kv-val tnum">{{ resumoTecnico.paragens }} paragens</span>
+          </div>
+          <div class="tech-origin-note">{{ resumoTecnico.origemDados }}</div>
         </div>
       </div>
     </aside>
 
-    <!-- Área Principal -->
-    <div class="main-area">
-      <header class="topbar">
+    <!-- Navegação móvel recolhível (< 768 px) -->
+    <div class="mobile-bar">
+      <div class="mobile-brand">
+        <img
+          src="/assets/pentagono-urbano-logo.png"
+          alt="Pentágono Urbano"
+          class="brand-logo"
+        />
         <div>
-          <h1 class="topbar-title">{{ metaTabAtual.titulo }}</h1>
-          <p class="topbar-subtitle">{{ metaTabAtual.subtitulo }}</p>
+          <div class="brand-name">InterLink Minho</div>
+          <div class="brand-org">Pentágono Urbano</div>
         </div>
-        <div class="topbar-actions">
-          <span class="badge badge-primary">
-            Schema MSG01–MSG05 v{{ estadoSistema?.schemaVersion || '1.0' }}
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        :aria-expanded="menuMovelAberto"
+        aria-controls="menu-movel-drawer"
+        aria-label="Abrir ou fechar menu de navegação"
+        @click="menuMovelAberto = !menuMovelAberto"
+      >
+        <X v-if="menuMovelAberto" :size="18" :stroke-width="1.8" aria-hidden="true" />
+        <Menu v-else :size="18" :stroke-width="1.8" aria-hidden="true" />
+        <span>Menu</span>
+      </button>
+    </div>
+
+    <div v-if="menuMovelAberto" id="menu-movel-drawer" class="mobile-drawer">
+      <nav class="nav-list" aria-label="Vistas da aplicação (telemóvel)">
+        <button
+          v-for="item in navItems"
+          :key="item.id"
+          type="button"
+          class="nav-item"
+          :class="{ active: activeTab === item.id }"
+          :aria-current="activeTab === item.id ? 'page' : undefined"
+          @click="selecionarSeparador(item.id)"
+        >
+          <span class="nav-item-main">
+            <component :is="item.icon" :size="18" :stroke-width="1.8" class="nav-icon" aria-hidden="true" />
+            <span>{{ item.label }}</span>
           </span>
-          <span class="badge badge-neutral">
-            Análises: {{ estadoSistema?.contadores?.totalAnalises ?? 0 }}
-          </span>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            :disabled="carregandoEstado"
-            @click="atualizarEstadoGlobal"
+          <span
+            v-if="item.count !== null"
+            class="nav-count"
+            :class="{
+              'is-danger': item.countTone === 'danger',
+              'is-active': item.countTone === 'active'
+            }"
           >
-            ↻ Atualizar Estado
-          </button>
+            {{ item.count }}
+          </span>
+        </button>
+      </nav>
+
+      <div class="tech-footer-panel drawer-tech-panel">
+        <div class="tech-kv">
+          <span class="tech-kv-label">Oferta</span>
+          <span class="tech-kv-val mono">{{ resumoTecnico.oferta }}</span>
+        </div>
+        <div class="tech-kv">
+          <span class="tech-kv-label">Critérios</span>
+          <span class="tech-kv-val">{{ resumoTecnico.criterios }}</span>
+        </div>
+        <div class="tech-kv">
+          <span class="tech-kv-label">Transporte</span>
+          <span class="tech-kv-val mono">{{ resumoTecnico.transporte }}</span>
+        </div>
+        <div class="tech-origin-note">{{ resumoTecnico.origemDados }}</div>
+      </div>
+    </div>
+
+    <!-- Área principal -->
+    <div class="main-area">
+      <header class="page-header">
+        <div class="page-header-inner">
+          <h1>{{ tituloPagina }}</h1>
+          <div class="header-controls">
+            <span class="api-indicator" :class="apiStatus">
+              <span class="api-dot" aria-hidden="true"></span>
+              <span>{{ rotuloEstadoApi }}</span>
+            </span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :disabled="carregandoEstado"
+              @click="atualizarTudoManual"
+            >
+              <RefreshCw
+                :size="15"
+                :stroke-width="1.8"
+                :class="{ spin: carregandoEstado }"
+                aria-hidden="true"
+              />
+              <span>Atualizar</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      <main class="page-container">
-        <div v-if="erroGlobal" class="alert-banner error">
-          <div>
-            <strong>Ligação à API interrompida:</strong> {{ erroGlobal }}
+      <main class="page-content">
+        <div v-if="erroGlobal" class="notice notice-danger" role="alert">
+          <div class="notice-body">
+            <TriangleAlert :size="18" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
+            <div>
+              <strong>Ligação à API interrompida.</strong>
+              <span> {{ erroGlobal }}</span>
+            </div>
           </div>
-          <button type="button" class="btn btn-sm btn-outline" @click="atualizarEstadoGlobal">
+          <button type="button" class="btn btn-secondary btn-sm" @click="atualizarTudoManual">
             Tentar novamente
           </button>
         </div>
@@ -242,9 +413,14 @@ onUnmounted(() => {
         <NovaAnaliseView
           v-if="activeTab === 'nova-analise'"
           :paragens="paragens"
+          :loading-catalog="carregandoParagens"
+          :catalog-failed="erroCatalogoParagens"
           :estado-sistema="estadoSistema"
+          :selected-analysis-id="selectedAnalysisId"
           @analise-atualizada="atualizarEstadoGlobal"
+          @selecionar-analise="id => (selectedAnalysisId = id)"
           @abrir-resultado="abrirResultadoAnalise"
+          @anunciar="anunciar"
         />
 
         <ResultadoExplicacaoView
@@ -257,12 +433,14 @@ onUnmounted(() => {
         <ReavaliacaoRealtimeView
           v-else-if="activeTab === 'realtime'"
           @realtime-atualizado="atualizarEstadoGlobal"
+          @anunciar="anunciar"
         />
 
         <DiagnosticoRejeicoesView
           v-else-if="activeTab === 'diagnostico'"
           @diagnostico-atualizado="atualizarEstadoGlobal"
           @abrir-resultado="abrirResultadoAnalise"
+          @anunciar="anunciar"
         />
       </main>
     </div>

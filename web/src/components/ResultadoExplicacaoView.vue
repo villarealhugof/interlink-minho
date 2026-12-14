@@ -1,6 +1,18 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
-import { api, classeClassificacao, formatarDuracaoSeg, formatarDataHoraCurta } from '../api.js';
+import { ChevronDown, TriangleAlert } from 'lucide-vue-next';
+import {
+  api,
+  segundosDeHoraGtfs,
+  formatarDuracaoHumana,
+  formatarDataPt,
+  formatarJanelaHoraria,
+  formatarDataHoraCurta,
+  varianteClassificacao,
+  rotuloClassificacao
+} from '../api.js';
+import StatusBadge from './ui/StatusBadge.vue';
+import TechnicalDetails from './ui/TechnicalDetails.vue';
 
 const props = defineProps({
   selectedAnalysisId: { type: String, default: '' }
@@ -13,69 +25,160 @@ const idAtivo = ref('');
 const detalhe = ref(null);
 const carregando = ref(false);
 const erro = ref('');
-const mostrarMsg05 = ref(false);
+const alternativosAbertos = ref(new Set());
 
-function segundosDeHora(hms) {
-  if (!hms) return 0;
-  const partes = String(hms).split(':').map(Number);
-  return (partes[0] || 0) * 3600 + (partes[1] || 0) * 60 + (partes[2] || 0);
-}
-
-function duracaoTotalAlternativa(alt) {
+function duracaoAlternativaSeg(alt) {
   const segs = alt?.segmentos || [];
   if (segs.length === 0) return null;
-  const ini = segundosDeHora(segs[0].horaPartida);
-  const fim = segundosDeHora(segs[segs.length - 1].horaChegada);
-  return fim >= ini ? fim - ini : null;
+  const ini = segundosDeHoraGtfs(segs[0].horaPartida);
+  const fim = segundosDeHoraGtfs(segs[segs.length - 1].horaChegada);
+  if (ini === null || fim === null || fim < ini) return null;
+  return fim - ini;
 }
 
-function resumoAlternativa(alt) {
+function duracaoSegmentoSeg(seg) {
+  const ini = segundosDeHoraGtfs(seg?.horaPartida);
+  const fim = segundosDeHoraGtfs(seg?.horaChegada);
+  if (ini === null || fim === null || fim < ini) return null;
+  return fim - ini;
+}
+
+function tituloAlternativa(alt) {
+  const segs = alt?.segmentos || [];
+  const trs = alt?.transbordos || [];
+  if (trs.length === 0) {
+    const s = segs[0];
+    if (!s) return 'Ligação direta';
+    return s.linhaNomeCurto ? `Direto · Linha ${s.linhaNomeCurto}` : 'Direto';
+  }
+  const nomesTransbordo = trs.map(t => t.paragemChegadaNome || `Paragem ${t.paragemChegadaId}`);
+  return `Via ${nomesTransbordo.join(' e ')}`;
+}
+
+function subtituloAlternativa(alt) {
+  const segs = alt?.segmentos || [];
+  if (segs.length === 0) return '';
+  if (segs.length === 1) {
+    const s = segs[0];
+    return `Viagem ${s.tripId}`;
+  }
+  const viagens = segs.map(s => (s.linhaNomeCurto ? `Linha ${s.linhaNomeCurto} (${s.tripId})` : s.tripId));
+  return `Viagens ${viagens.join(' e ')}`;
+}
+
+function avaliacaoAlternativa(alt) {
   const trs = alt?.transbordos || [];
   if (trs.length === 0) {
     return {
-      label: 'LIGAÇÃO DIRETA · VIAVEL',
-      badgeClass: 'badge-viable',
-      cardClass: 'viable'
+      label: 'Sem transbordo',
+      variant: 'neutral',
+      icon: 'dot'
     };
   }
   if (trs.some(t => t.classificacao === 'INVIAVEL')) {
     return {
-      label: 'INVIAVEL',
-      badgeClass: 'badge-danger-solid',
-      cardClass: 'danger'
+      label: 'Inviável',
+      variant: 'danger',
+      icon: 'alert'
     };
   }
   if (trs.some(t => t.classificacao === 'NAO_AVALIAVEL')) {
     return {
-      label: 'NAO_AVALIAVEL (LACUNA DE DADOS)',
-      badgeClass: 'badge-warning-solid',
-      cardClass: 'warning'
+      label: 'Não avaliável',
+      variant: 'warning',
+      icon: 'alert'
     };
   }
   if (trs.some(t => t.esperaProlongada)) {
     return {
-      label: 'VIAVEL · ESPERA PROLONGADA',
-      badgeClass: 'badge-warning-solid',
-      cardClass: 'warning'
+      label: 'Viável (espera prolongada)',
+      variant: 'warning',
+      icon: 'alert'
+    };
+  }
+  if (trs.every(t => t.classificacao === 'VIAVEL')) {
+    return {
+      label: 'Viável',
+      variant: 'viable',
+      icon: 'check'
     };
   }
   return {
-    label: 'VIAVEL',
-    badgeClass: 'badge-viable',
-    cardClass: 'viable'
+    label: 'Indisponível',
+    variant: 'neutral',
+    icon: 'dot'
   };
 }
 
-function larguraBarraTransbordo(tr) {
-  const disp = Math.max(0, Number(tr.tempoDisponivelSeg || 0));
-  const teto = Math.max(1500, Number(tr.limiarEsperaProlongadaSeg || 1200) * 1.25, disp);
-  return `${Math.min(100, Math.round((disp / teto) * 100))}%`;
+function textoMudancas(alt) {
+  const n = (alt?.transbordos || []).length;
+  if (n === 0) return 'Direto';
+  if (n === 1) return '1 transbordo';
+  return `${n} transbordos`;
 }
 
-function corBarraTransbordo(tr) {
-  if (tr.classificacao === 'INVIAVEL') return 'var(--c-danger)';
-  if (tr.classificacao === 'NAO_AVALIAVEL' || tr.esperaProlongada) return 'var(--c-warning)';
-  return 'var(--c-viable)';
+function formatarMinutosFactual(seg) {
+  if (seg === null || seg === undefined || Number.isNaN(Number(seg))) return null;
+  const n = Number(seg);
+  const abs = Math.abs(n);
+  if (abs >= 60 && abs % 60 === 0) {
+    const m = abs / 60;
+    return `${n < 0 ? '-' : ''}${m} ${m === 1 ? 'minuto' : 'minutos'}`;
+  }
+  return formatarDuracaoHumana(n);
+}
+
+/** Constrói uma frase factual apenas quando sustentada integralmente pelos dados recebidos do backend. */
+function fraseDecisaoTransbordo(tr) {
+  if (!tr) return '';
+  const disp = tr.tempoDisponivelSeg;
+  const minBase = tr.tempoMinimoSeg;
+  const ped = tr.tempoPedonalSeg;
+  const verif = tr.percursoVerificavel;
+
+  if (tr.classificacao === 'NAO_AVALIAVEL' || verif === false) {
+    return 'Não foi possível verificar integralmente este transbordo devido a lacunas nos dados de percurso.';
+  }
+
+  const dispTxt = formatarMinutosFactual(disp);
+  const minTxt = formatarMinutosFactual(minBase);
+  if (!dispTxt || !minTxt) {
+    return tr.justificacao || '';
+  }
+
+  const partePedonal =
+    ped === 0
+      ? ' e não é necessário caminhar.'
+      : ped !== null && ped !== undefined
+        ? `, acrescendo ${formatarMinutosFactual(ped)} de deslocação pedonal.`
+        : '.';
+
+  if (tr.classificacao === 'VIAVEL') {
+    const base = `Há ${dispTxt} para mudar de autocarro. O mínimo é de ${minTxt}${partePedonal}`;
+    if (tr.esperaProlongada && tr.limiarEsperaProlongadaSeg) {
+      return `${base} A espera ultrapassa o limiar de ${formatarMinutosFactual(tr.limiarEsperaProlongadaSeg)}.`;
+    }
+    return base;
+  }
+
+  if (tr.classificacao === 'INVIAVEL') {
+    return `O intervalo disponível de ${dispTxt} é inferior ao mínimo de ${minTxt}${partePedonal}`;
+  }
+
+  return tr.justificacao || '';
+}
+
+function classeCalloutTransbordo(tr) {
+  if (tr.classificacao === 'INVIAVEL') return 'is-danger';
+  if (tr.classificacao === 'NAO_AVALIAVEL' || tr.esperaProlongada) return 'is-warning';
+  return '';
+}
+
+function labelOpcaoAnalise(a) {
+  const p = a.pedido || {};
+  const orig = p.origemNome || `Paragem ${p.origemId}`;
+  const dest = p.destinoNome || `Paragem ${p.destinoId}`;
+  return `${orig} para ${dest} · ${formatarDataPt(p.dataAnalise)}, ${formatarJanelaHoraria(p.horaInicio, p.horaFim)}`;
 }
 
 const fontesConsolidadas = computed(() => {
@@ -92,24 +195,45 @@ const fontesConsolidadas = computed(() => {
   return Array.from(set);
 });
 
-const metricasResultado = computed(() => {
-  const alts = detalhe.value?.resultado?.alternativas || [];
-  let diretas = 0;
-  let comTransbordo = 0;
-  let trViaveis = 0;
-  let trInviaveisOuLacuna = 0;
-
-  for (const a of alts) {
-    const trs = a.transbordos || [];
-    if (trs.length === 0) diretas++;
-    else comTransbordo++;
-    for (const t of trs) {
-      if (t.classificacao === 'VIAVEL') trViaveis++;
-      else trInviaveisOuLacuna++;
-    }
+function selecionarAberturaInicial(alternativas) {
+  const conjunto = new Set();
+  if (!alternativas || alternativas.length === 0) {
+    alternativosAbertos.value = conjunto;
+    return;
   }
-  return { total: alts.length, diretas, comTransbordo, trViaveis, trInviaveisOuLacuna };
-});
+  const primeiraComTransbordo = alternativas.find(a => (a.transbordos || []).length > 0);
+  if (primeiraComTransbordo) {
+    conjunto.add(primeiraComTransbordo.alternativaId);
+  } else {
+    conjunto.add(alternativas[0].alternativaId);
+  }
+  alternativosAbertos.value = conjunto;
+}
+
+function alternarAlternativa(altId) {
+  const novo = new Set(alternativosAbertos.value);
+  if (novo.has(altId)) novo.delete(altId);
+  else novo.add(altId);
+  alternativosAbertos.value = novo;
+}
+
+async function carregarDetalhe(analysisId) {
+  if (!analysisId) {
+    detalhe.value = null;
+    return;
+  }
+  carregando.value = true;
+  erro.value = '';
+  try {
+    const resp = await api.obterDetalheAnalise(analysisId);
+    detalhe.value = resp;
+    selecionarAberturaInicial(resp.resultado?.alternativas || []);
+  } catch (e) {
+    erro.value = e.message || 'Não foi possível carregar o resultado selecionado.';
+  } finally {
+    carregando.value = false;
+  }
+}
 
 async function carregarListaEDetalhe() {
   carregando.value = true;
@@ -120,6 +244,9 @@ async function carregarListaEDetalhe() {
     analisesConcluidas.value = concluidas;
 
     let alvo = props.selectedAnalysisId || idAtivo.value;
+    if (alvo && !concluidas.some(a => a.analysisId === alvo)) {
+      alvo = concluidas.length > 0 ? concluidas[0].analysisId : '';
+    }
     if (!alvo && concluidas.length > 0) {
       alvo = concluidas[0].analysisId;
     }
@@ -127,29 +254,20 @@ async function carregarListaEDetalhe() {
     if (alvo) {
       idAtivo.value = alvo;
       emit('selecionar-analise', alvo);
-      detalhe.value = await api.obterDetalheAnalise(alvo);
+      await carregarDetalhe(alvo);
     } else {
       detalhe.value = null;
+      carregando.value = false;
     }
   } catch (e) {
-    erro.value = e.message || 'Erro ao carregar resultado da análise.';
-  } finally {
+    erro.value = e.message || 'Não foi possível obter a lista de resultados.';
     carregando.value = false;
   }
 }
 
 async function aoMudarSelecao() {
-  if (!idAtivo.value) return;
-  carregando.value = true;
-  erro.value = '';
-  try {
-    emit('selecionar-analise', idAtivo.value);
-    detalhe.value = await api.obterDetalheAnalise(idAtivo.value);
-  } catch (e) {
-    erro.value = e.message || 'Não foi possível obter o resultado selecionado.';
-  } finally {
-    carregando.value = false;
-  }
+  emit('selecionar-analise', idAtivo.value);
+  await carregarDetalhe(idAtivo.value);
 }
 
 watch(
@@ -157,7 +275,7 @@ watch(
   novoId => {
     if (novoId && novoId !== idAtivo.value) {
       idAtivo.value = novoId;
-      aoMudarSelecao();
+      carregarDetalhe(novoId);
     }
   }
 );
@@ -166,372 +284,399 @@ onMounted(carregarListaEDetalhe);
 </script>
 
 <template>
-  <div style="display: flex; flex-direction: column; gap: 20px">
-    <!-- Barra Seletora de Análise Concluída -->
-    <section class="card" style="padding: 15px 20px">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap">
-        <div style="display: flex; align-items: center; gap: 12px; flex: 1 1 420px">
-          <label for="seletor-analise" style="font-weight: 700; font-size: 13px; white-space: nowrap">
-            Análise Persistida (COMP06):
-          </label>
+  <div class="stack-lg">
+    <!-- Barra superior de seleção da análise e contexto da oferta planeada -->
+    <section class="panel panel-compact">
+      <div class="results-toolbar">
+        <div class="results-selector-group">
+          <label for="seletor-analise" class="field-label nowrap">Análise</label>
           <select
             v-if="analisesConcluidas.length > 0"
             id="seletor-analise"
             v-model="idAtivo"
-            class="form-control mono"
-            style="max-width: 560px"
+            class="field-select field-select-sm"
             @change="aoMudarSelecao"
           >
             <option v-for="a in analisesConcluidas" :key="a.analysisId" :value="a.analysisId">
-              {{ a.analysisId }} · {{ a.pedido?.origemId }} ({{ a.pedido?.origemNome || 'Origem' }}) →
-              {{ a.pedido?.destinoId }} ({{ a.pedido?.destinoNome || 'Destino' }}) · {{ a.pedido?.dataAnalise }}
+              {{ labelOpcaoAnalise(a) }}
             </option>
           </select>
-          <span v-else style="color: var(--c-muted); font-size: 13px">
-            Ainda não existem análises no estado Concluída.
+          <span v-else class="section-sub mt-0">
+            Nenhuma análise concluída disponível.
           </span>
         </div>
 
-        <div style="display: flex; gap: 8px">
-          <button type="button" class="btn btn-outline btn-sm" @click="carregarListaEDetalhe">
-            ↻ Recarregar
-          </button>
-          <button type="button" class="btn btn-primary btn-sm" @click="emit('ir-nova-analise')">
-            + Submeter Nova Análise
+        <div class="inline-wrap">
+          <StatusBadge v-if="detalhe?.resultado" variant="primary" label="Oferta planeada" icon="dot" />
+          <button type="button" class="btn btn-secondary btn-sm" @click="emit('ir-nova-analise')">
+            Nova análise
           </button>
         </div>
       </div>
+
+      <TechnicalDetails
+        v-if="detalhe?.resultado"
+        label="Origem e versões da decisão"
+        open-label="Ocultar origem e versões"
+        class="drawer-tech-panel"
+      >
+        <div class="stack-md">
+          <p class="section-sub mt-0">
+            Resultados calculados exclusivamente sobre horários teóricos planeados (GTFS Schedule, regra RB06), sem incorporação de telemetria em tempo real.
+          </p>
+          <dl class="meta-dl">
+            <div>
+              <dt>Versão da oferta</dt>
+              <dd class="mono">{{ detalhe.resultado.ofertaVersion }}</dd>
+            </div>
+            <div>
+              <dt>Versão dos critérios</dt>
+              <dd class="mono">{{ detalhe.resultado.criteriosVersion }}</dd>
+            </div>
+            <div>
+              <dt>Fontes (RB07)</dt>
+              <dd class="mono">{{ fontesConsolidadas.join(', ') }}</dd>
+            </div>
+            <div>
+              <dt>Identificador da análise</dt>
+              <dd class="mono">{{ detalhe.resultado.analysisId }}</dd>
+            </div>
+            <div>
+              <dt>Persistido em</dt>
+              <dd class="tnum">{{ formatarDataHoraCurta(detalhe.resultado.persistidoEm) }}</dd>
+            </div>
+            <div>
+              <dt>Versão das mensagens</dt>
+              <dd class="mono">{{ detalhe.resultado.schemaVersion }}</dd>
+            </div>
+          </dl>
+        </div>
+      </TechnicalDetails>
     </section>
 
-    <div v-if="erro" class="alert-banner error">{{ erro }}</div>
+    <div v-if="erro" class="notice notice-danger" role="alert">
+      <div class="notice-body">
+        <TriangleAlert :size="18" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
+        <span>{{ erro }}</span>
+      </div>
+    </div>
+
+    <div v-if="carregando" class="panel">
+      <p class="section-sub">A carregar alternativas da análise…</p>
+    </div>
 
     <!-- Estado vazio -->
-    <section
-      v-if="!carregando && !detalhe?.resultado"
-      class="card"
-      style="text-align: center; padding: 44px 24px"
-    >
-      <h2 class="card-title" style="font-size: 18px">Nenhum resultado concluído selecionado</h2>
-      <p style="color: var(--c-muted); max-width: 520px; margin: 8px auto 18px">
-        Submeta primeiro o caso de referência <strong>186 → 16</strong> no separador
-        <em>Nova Análise</em> para visualizar as alternativas diretas e com transbordo, tempos disponíveis e justificações.
+    <section v-else-if="!detalhe?.resultado" class="panel empty-state">
+      <h2 class="empty-state-title">Ainda não existem resultados para consultar</h2>
+      <p class="empty-state-text">
+        Defina um percurso em Nova análise para comparar ligações diretas e com transbordo e verificar a viabilidade de cada mudança de autocarro.
       </p>
       <button type="button" class="btn btn-primary" @click="emit('ir-nova-analise')">
-        Ir para Nova Análise (186 → 16) →
+        Definir percurso
       </button>
     </section>
 
-    <template v-if="detalhe?.resultado">
-      <!-- Selo Obrigatório de Oferta Planeada (RB06) e Proveniência (RB07) -->
-      <section class="seal-banner">
-        <div style="max-width: 680px">
-          <div class="seal-tag">
-            <span>●</span>
-            <span>Selo RB06 · Oferta Estática Planeada (GTFS Schedule)</span>
-          </div>
-          <h2 style="color: #FFFFFF; font-size: 18px">
-            {{ detalhe.resultado.pedido?.origemNome || detalhe.resultado.pedido?.origemId }}
-            <span class="mono" style="opacity: 0.82">(#{{ detalhe.resultado.pedido?.origemId }})</span>
-            →
-            {{ detalhe.resultado.pedido?.destinoNome || detalhe.resultado.pedido?.destinoId }}
-            <span class="mono" style="opacity: 0.82">(#{{ detalhe.resultado.pedido?.destinoId }})</span>
-          </h2>
-          <p style="font-size: 12.5px; opacity: 0.9; margin-top: 5px">
-            Resultado calculado exclusivamente sobre horários teóricos planeados da rede TUB para
-            <strong>{{ detalhe.resultado.pedido?.dataAnalise }}</strong>
-            ({{ detalhe.resultado.pedido?.horaInicio }}–{{ detalhe.resultado.pedido?.horaFim }}, até
-            {{ detalhe.resultado.pedido?.maxTransbordos }} transbordo(s)). Não incorpora telemetria nem previsões em tempo real.
-          </p>
-        </div>
-
-        <div class="seal-meta-pills">
-          <div class="seal-pill">
-            <span>ofertaVersion</span>
-            <strong>{{ detalhe.resultado.ofertaVersion }}</strong>
-          </div>
-          <div class="seal-pill">
-            <span>criteriosVersion</span>
-            <strong>{{ detalhe.resultado.criteriosVersion }}</strong>
-          </div>
-          <div class="seal-pill">
-            <span>Fontes (RB07)</span>
-            <strong>{{ fontesConsolidadas.join(' · ') }}</strong>
-          </div>
-          <div class="seal-pill">
-            <span>Persistido em</span>
-            <strong>{{ formatarDataHoraCurta(detalhe.resultado.persistidoEm) }}</strong>
-          </div>
-        </div>
-      </section>
-
-      <!-- KPIs Resumo da Análise -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Alternativas Encontradas</div>
-          <div class="kpi-value">{{ metricasResultado.total }}</div>
-          <div class="kpi-sub">Total candidato (COMP03/B2)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Ligações Diretas</div>
-          <div class="kpi-value" style="color: var(--c-primary)">{{ metricasResultado.diretas }}</div>
-          <div class="kpi-sub">0 transbordos necessários</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Ligações c/ Transbordo</div>
-          <div class="kpi-value">{{ metricasResultado.comTransbordo }}</div>
-          <div class="kpi-sub">Avaliadas por B3 e B4</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Transbordos Viáveis</div>
-          <div class="kpi-value" style="color: var(--c-viable)">{{ metricasResultado.trViaveis }}</div>
-          <div class="kpi-sub">Cumprem tempo mínimo + pedonal</div>
-        </div>
-      </div>
-
-      <!-- Lista de Cartões de Itinerário (Inspiração WeFly Flight Planner) -->
-      <section style="display: flex; flex-direction: column; gap: 16px">
-        <div
-          v-if="(detalhe.resultado.alternativas || []).length === 0"
-          class="card"
-          style="text-align: center; padding: 28px"
-        >
-          <strong>Sem alternativas planeadas na janela horária indicada.</strong>
-          <p style="color: var(--c-muted); margin-top: 4px">
-            O pipeline concluiu normalmente sem encontrar viagens ativas compatíveis entre a origem e o destino.
-          </p>
-        </div>
-
-        <article
-          v-for="alt in detalhe.resultado.alternativas"
-          :key="alt.alternativaId"
-          class="itinerary-card"
-          :class="resumoAlternativa(alt).cardClass"
-        >
-          <!-- Cabeçalho do Itinerário -->
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-              <span class="badge badge-neutral mono" style="font-size: 12.5px">
-                {{ alt.alternativaId }}
-              </span>
-              <span class="badge badge-primary">
-                {{
-                  (alt.transbordos || []).length === 0
-                    ? 'Direta · 0 transbordos'
-                    : `${alt.transbordos.length} transbordo(s)`
-                }}
-              </span>
-              <span v-if="duracaoTotalAlternativa(alt) !== null" style="font-size: 12.5px; color: var(--c-muted)">
-                Duração total de viagem:
-                <strong style="color: var(--c-heading)">{{ formatarDuracaoSeg(duracaoTotalAlternativa(alt)) }}</strong>
-              </span>
-            </div>
-
-            <span class="badge" :class="resumoAlternativa(alt).badgeClass">
-              {{ resumoAlternativa(alt).label }}
-            </span>
-          </div>
-
-          <!-- Linha Cronológica de Segmentos + Nó de Transbordo -->
-          <div class="timeline-flow">
-            <template v-for="(seg, idx) in alt.segmentos" :key="`${alt.alternativaId}-seg-${idx}`">
-              <div class="segment-box">
-                <div class="segment-top">
-                  <span class="line-pill">
-                    {{
-                      seg.linhaNomeCurto
-                        ? `Linha ${seg.linhaNomeCurto}`
-                        : `Viagem ${seg.tripId}`
-                    }}
-                  </span>
-                  <span class="mono" style="font-size: 11.5px; color: var(--c-muted)">
-                    trip_id: {{ seg.tripId }}
-                  </span>
-                </div>
-                <div v-if="seg.linhaNomeLongo" style="font-size: 11.5px; color: var(--c-muted); margin-top: -6px">
-                  {{ seg.linhaNomeLongo }}
-                </div>
-
-                <div class="segment-stops">
-                  <div>
-                    <div class="stop-time">{{ seg.horaPartida }}</div>
-                    <div class="stop-name">{{ seg.origemNome || `Paragem ${seg.origemId}` }}</div>
-                    <div class="stop-id">stop_id #{{ seg.origemId }}</div>
-                  </div>
-
-                  <div style="text-align: center; color: var(--c-primary); font-weight: 800; font-size: 16px">
-                    ───▸
-                  </div>
-
-                  <div style="text-align: right">
-                    <div class="stop-time">{{ seg.horaChegada }}</div>
-                    <div class="stop-name">{{ seg.destinoNome || `Paragem ${seg.destinoId}` }}</div>
-                    <div class="stop-id">stop_id #{{ seg.destinoId }}</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Conector visual de transbordo entre o segmento idx e idx+1 -->
-              <div
-                v-if="alt.transbordos && alt.transbordos[idx]"
-                class="transfer-connector"
-              >
-                <span style="font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--c-primary)">
-                  Transbordo {{ alt.transbordos[idx].transbordoId }}
-                </span>
-                <strong style="font-size: 13px; color: var(--c-heading)">
-                  {{ alt.transbordos[idx].paragemChegadaNome || `Paragem #${alt.transbordos[idx].paragemChegadaId}` }}
-                </strong>
-                <span class="mono" style="font-size: 11px; color: var(--c-muted)">
-                  <template v-if="alt.transbordos[idx].paragemChegadaId === alt.transbordos[idx].paragemPartidaId">
-                    Mesma paragem (#{{ alt.transbordos[idx].paragemChegadaId }})
-                  </template>
-                  <template v-else>
-                    #{{ alt.transbordos[idx].paragemChegadaId }} → #{{ alt.transbordos[idx].paragemPartidaId }}
-                  </template>
-                </span>
-                <span
-                  class="badge"
-                  :class="classeClassificacao(alt.transbordos[idx].classificacao, alt.transbordos[idx].esperaProlongada)"
-                  style="margin-top: 4px"
-                >
-                  Espera: {{ alt.transbordos[idx].tempoDisponivelSeg }} s
-                </span>
-              </div>
-            </template>
-          </div>
-
-          <!-- Decomposição Técnica Detalhada dos Transbordos (B3 + B4) -->
-          <div
-            v-for="tr in alt.transbordos"
-            :key="tr.transbordoId"
-            class="transfer-decomp"
-          >
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-                <strong style="font-size: 13.5px; color: var(--c-heading)">
-                  Decomposição do Transbordo {{ tr.transbordoId }}
-                </strong>
-                <span class="mono" style="font-size: 12px; color: var(--c-muted)">
-                  ({{ tr.tripChegadaId }} {{ tr.horaChegada }} → {{ tr.tripPartidaId }} {{ tr.horaPartida }})
-                </span>
-              </div>
-
-              <div style="display: flex; gap: 6px; flex-wrap: wrap">
-                <span class="badge" :class="classeClassificacao(tr.classificacao, false)">
-                  Classificação: {{ tr.classificacao }}
-                </span>
-                <span
-                  class="badge"
-                  :class="tr.esperaProlongada ? 'badge-warning-solid' : 'badge-neutral'"
-                >
-                  Espera prolongada (RB04): {{ tr.esperaProlongada ? 'SIM (> 1200 s)' : 'NÃO' }}
-                </span>
-              </div>
-            </div>
-
-            <!-- Grelha de Métricas Temporais -->
-            <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))">
-              <div style="background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 9px; padding: 10px 12px">
-                <div style="font-size: 11px; color: var(--c-muted)">Tempo Disponível</div>
-                <div class="mono" style="font-size: 15px; font-weight: 800; color: var(--c-heading); margin-top: 2px">
-                  {{ formatarDuracaoSeg(tr.tempoDisponivelSeg) }}
-                </div>
-              </div>
-
-              <div style="background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 9px; padding: 10px 12px">
-                <div style="font-size: 11px; color: var(--c-muted)">Tempo Mínimo Base (RB02)</div>
-                <div class="mono" style="font-size: 15px; font-weight: 800; color: var(--c-heading); margin-top: 2px">
-                  {{ tr.tempoMinimoSeg }} s
-                </div>
-              </div>
-
-              <div style="background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 9px; padding: 10px 12px">
-                <div style="font-size: 11px; color: var(--c-muted)">Deslocação Pedonal (RB03)</div>
-                <div class="mono" style="font-size: 15px; font-weight: 800; color: var(--c-heading); margin-top: 2px">
-                  {{ tr.tempoPedonalSeg !== null && tr.tempoPedonalSeg !== undefined ? `${tr.tempoPedonalSeg} s` : 'Não verificável' }}
-                </div>
-              </div>
-
-              <div style="background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 9px; padding: 10px 12px">
-                <div style="font-size: 11px; color: var(--c-muted)">Percurso Verificável</div>
-                <div style="font-size: 13.5px; font-weight: 700; margin-top: 3px" :style="{ color: tr.percursoVerificavel ? 'var(--c-viable)' : 'var(--c-warning-text)' }">
-                  {{ tr.percursoVerificavel ? '✓ Sim (COMP08)' : '⚠ Não (Lacuna)' }}
-                </div>
-              </div>
-            </div>
-
-            <!-- Barra Visual Proporcional -->
-            <div>
-              <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--c-muted); margin-bottom: 4px">
-                <span>Mínimo exigido: {{ (tr.tempoMinimoSeg || 0) + (tr.tempoPedonalSeg || 0) }} s</span>
-                <span>Disponível: {{ tr.tempoDisponivelSeg }} s</span>
-                <span>Limiar espera prolongada: {{ tr.limiarEsperaProlongadaSeg || 1200 }} s</span>
-              </div>
-              <div class="time-gauge">
-                <div
-                  class="time-gauge-fill"
-                  :style="{
-                    width: larguraBarraTransbordo(tr),
-                    backgroundColor: corBarraTransbordo(tr)
-                  }"
-                ></div>
-              </div>
-            </div>
-
-            <!-- Justificação Oficial B4 -->
-            <div class="justificacao-box">
-              <strong style="font-size: 11.5px; text-transform: uppercase; color: var(--c-primary); display: block; margin-bottom: 2px">
-                Justificação Auditável (COMP05/B4):
-              </strong>
-              {{ tr.justificacao }}
-            </div>
-
-            <!-- Lacunas de Dados, Regras e Fontes -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px">
-              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-                <strong style="color: var(--c-muted)">Lacunas de dados:</strong>
-                <span v-if="!tr.lacunasDados || tr.lacunasDados.length === 0" class="badge badge-viable">
-                  ✓ Nenhuma lacuna identificada
-                </span>
-                <span
-                  v-for="(lac, lIdx) in tr.lacunasDados"
-                  :key="lIdx"
-                  class="badge badge-warning-solid mono"
-                >
-                  ⚠ {{ lac }}
-                </span>
-              </div>
-
-              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-                <strong style="color: var(--c-muted)">Regras:</strong>
-                <span v-for="reg in tr.regrasAplicadas" :key="reg" class="badge badge-primary mono">
-                  {{ reg }}
-                </span>
-                <strong style="color: var(--c-muted); margin-left: 6px">Fontes:</strong>
-                <span v-for="f in tr.fontes" :key="f" class="badge badge-neutral mono">
-                  {{ f }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <!-- Inspetor Técnico do Envelope MSG05 Persistido -->
-      <section class="card">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+    <!-- Alternativas em destaque primeiro -->
+    <template v-else>
+      <section class="stack-md" aria-labelledby="titulo-alternativas">
+        <div class="panel-header mb-0">
           <div>
-            <h3 class="card-title">Envelope Completo Persistido (<code>MSG05</code>)</h3>
-            <p class="card-subtitle">
-              Registo integral armazenado na coluna <code>msg05_json</code> em PostgreSQL para auditoria
+            <h2 id="titulo-alternativas">
+              {{ detalhe.resultado.pedido?.origemNome || `Paragem ${detalhe.resultado.pedido?.origemId}` }}
+              para
+              {{ detalhe.resultado.pedido?.destinoNome || `Paragem ${detalhe.resultado.pedido?.destinoId}` }}
+            </h2>
+            <p class="section-sub tnum">
+              {{ formatarDataPt(detalhe.resultado.pedido?.dataAnalise) }},
+              {{ formatarJanelaHoraria(detalhe.resultado.pedido?.horaInicio, detalhe.resultado.pedido?.horaFim) }} ·
+              {{ (detalhe.resultado.alternativas || []).length }} alternativa(s)
             </p>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" @click="mostrarMsg05 = !mostrarMsg05">
-            {{ mostrarMsg05 ? '▾ Ocultar JSON MSG05' : '▸ Mostrar JSON MSG05' }}
-          </button>
         </div>
-        <pre v-if="mostrarMsg05" class="json-viewer" style="margin-top: 14px">{{ JSON.stringify(detalhe.resultado.msg05Completa, null, 2) }}</pre>
+
+        <div
+          v-if="(detalhe.resultado.alternativas || []).length === 0"
+          class="panel empty-state"
+        >
+          <div class="empty-state-title">Sem alternativas encontradas</div>
+          <p class="empty-state-text">
+            A análise concluiu sem encontrar viagens planeadas compatíveis na janela horária selecionada.
+          </p>
+        </div>
+
+        <div v-else class="alt-list">
+          <div class="alt-list-head" aria-hidden="true">
+            <span>Percurso</span>
+            <span>Partida</span>
+            <span>Chegada</span>
+            <span>Duração</span>
+            <span>Mudanças</span>
+            <span>Avaliação</span>
+            <span></span>
+          </div>
+
+          <article
+            v-for="alt in detalhe.resultado.alternativas"
+            :key="alt.alternativaId"
+            class="alt-item"
+          >
+            <button
+              type="button"
+              class="alt-row-btn"
+              :aria-expanded="alternativosAbertos.has(alt.alternativaId)"
+              :aria-controls="`detalhe-${alt.alternativaId}`"
+              @click="alternarAlternativa(alt.alternativaId)"
+            >
+              <div>
+                <div class="alt-route-title">{{ tituloAlternativa(alt) }}</div>
+                <div class="alt-route-sub">{{ subtituloAlternativa(alt) }}</div>
+              </div>
+
+              <span class="alt-time alt-desktop-cell">
+                {{ alt.segmentos?.[0]?.horaPartida || '—' }}
+              </span>
+              <span class="alt-time alt-desktop-cell">
+                {{ alt.segmentos?.[alt.segmentos.length - 1]?.horaChegada || '—' }}
+              </span>
+              <span class="alt-duration alt-desktop-cell">
+                {{ formatarDuracaoHumana(duracaoAlternativaSeg(alt)) }}
+              </span>
+              <span class="alt-changes alt-desktop-cell">
+                {{ textoMudancas(alt) }}
+              </span>
+              <span class="alt-desktop-cell">
+                <StatusBadge
+                  :variant="avaliacaoAlternativa(alt).variant"
+                  :label="avaliacaoAlternativa(alt).label"
+                  :icon="avaliacaoAlternativa(alt).icon"
+                />
+              </span>
+              <span class="alt-desktop-cell justify-end">
+                <ChevronDown
+                  :size="18"
+                  :stroke-width="1.75"
+                  class="tech-details-chevron"
+                  :class="{ open: alternativosAbertos.has(alt.alternativaId) }"
+                  aria-hidden="true"
+                />
+              </span>
+
+              <!-- Resumo compacto em telemóvel (< 768 px) -->
+              <div class="alt-mobile-meta">
+                <span class="alt-time">
+                  {{ alt.segmentos?.[0]?.horaPartida || '—' }} – {{ alt.segmentos?.[alt.segmentos.length - 1]?.horaChegada || '—' }}
+                </span>
+                <span class="alt-duration">{{ formatarDuracaoHumana(duracaoAlternativaSeg(alt)) }}</span>
+                <StatusBadge
+                  :variant="avaliacaoAlternativa(alt).variant"
+                  :label="avaliacaoAlternativa(alt).label"
+                  :icon="avaliacaoAlternativa(alt).icon"
+                />
+              </div>
+            </button>
+
+            <!-- Detalhe expansível com linha vertical do percurso (WeFly adaptado a transportes) -->
+            <div
+              v-if="alternativosAbertos.has(alt.alternativaId)"
+              :id="`detalhe-${alt.alternativaId}`"
+              class="alt-detail"
+            >
+              <div class="route-timeline">
+                <template v-for="(seg, idx) in alt.segmentos" :key="`${alt.alternativaId}-seg-${idx}`">
+                  <!-- Nó de partida do segmento -->
+                  <div class="tl-row">
+                    <div class="tl-time">{{ seg.horaPartida }}</div>
+                    <div class="tl-track" aria-hidden="true">
+                      <span class="tl-dot" :class="{ 'is-transfer': idx > 0 }"></span>
+                      <span class="tl-line"></span>
+                    </div>
+                    <div class="tl-body">
+                      <div>
+                        <span class="tl-stop-name">{{ seg.origemNome || `Paragem ${seg.origemId}` }}</span>
+                        <span class="tl-stop-code mono">Paragem {{ seg.origemId }}</span>
+                      </div>
+                      <div class="tl-leg-meta">
+                        <span v-if="seg.linhaNomeCurto" class="tl-leg-line">
+                          Linha {{ seg.linhaNomeCurto }}{{ seg.linhaNomeLongo ? ` · ${seg.linhaNomeLongo}` : '' }}
+                        </span>
+                        <span class="mono">Viagem {{ seg.tripId }}</span>
+                        <span v-if="duracaoSegmentoSeg(seg) !== null" class="tnum">
+                          · {{ formatarDuracaoHumana(duracaoSegmentoSeg(seg)) }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Se existe transbordo após este segmento -->
+                  <div v-if="alt.transbordos && alt.transbordos[idx]" class="tl-row">
+                    <div>
+                      <div class="tl-time">{{ alt.transbordos[idx].horaChegada }}</div>
+                      <div class="tl-time-sub">{{ alt.transbordos[idx].horaPartida }}</div>
+                    </div>
+                    <div class="tl-track" aria-hidden="true">
+                      <span class="tl-dot is-transfer"></span>
+                      <span class="tl-line is-transfer"></span>
+                    </div>
+                    <div class="tl-body">
+                      <div>
+                        <span class="tl-stop-name">
+                          {{ alt.transbordos[idx].paragemChegadaNome || `Paragem ${alt.transbordos[idx].paragemChegadaId}` }}
+                        </span>
+                        <span class="tl-stop-code mono">
+                          <template v-if="alt.transbordos[idx].paragemChegadaId === alt.transbordos[idx].paragemPartidaId">
+                            Paragem {{ alt.transbordos[idx].paragemChegadaId }} (mesma paragem)
+                          </template>
+                          <template v-else>
+                            Paragem {{ alt.transbordos[idx].paragemChegadaId }} para {{ alt.transbordos[idx].paragemPartidaId }}
+                          </template>
+                        </span>
+                      </div>
+
+                      <!-- Decisão e factos junto à paragem de transbordo -->
+                      <div
+                        class="transfer-callout"
+                        :class="classeCalloutTransbordo(alt.transbordos[idx])"
+                      >
+                        <div class="transfer-callout-head">
+                          <span class="transfer-times-line">
+                            Chegada às {{ alt.transbordos[idx].horaChegada }}. Partida às {{ alt.transbordos[idx].horaPartida }}.
+                          </span>
+                          <StatusBadge
+                            :variant="varianteClassificacao(alt.transbordos[idx].classificacao, alt.transbordos[idx].esperaProlongada)"
+                            :label="rotuloClassificacao(alt.transbordos[idx].classificacao, alt.transbordos[idx].esperaProlongada)"
+                            :icon="alt.transbordos[idx].classificacao === 'VIAVEL' && !alt.transbordos[idx].esperaProlongada ? 'check' : 'alert'"
+                          />
+                        </div>
+
+                        <p class="transfer-decision-text">
+                          {{ fraseDecisaoTransbordo(alt.transbordos[idx]) }}
+                        </p>
+
+                        <div class="facts-grid">
+                          <div>
+                            <div class="fact-label">Tempo disponível</div>
+                            <div class="fact-value">
+                              {{ formatarDuracaoHumana(alt.transbordos[idx].tempoDisponivelSeg, { incluirSegundosExatos: true }) }}
+                            </div>
+                          </div>
+                          <div>
+                            <div class="fact-label">Tempo mínimo</div>
+                            <div class="fact-value">
+                              {{ formatarDuracaoHumana(alt.transbordos[idx].tempoMinimoSeg, { incluirSegundosExatos: true }) }}
+                            </div>
+                          </div>
+                          <div>
+                            <div class="fact-label">Deslocação pedonal</div>
+                            <div class="fact-value">
+                              {{
+                                alt.transbordos[idx].tempoPedonalSeg !== null && alt.transbordos[idx].tempoPedonalSeg !== undefined
+                                  ? formatarDuracaoHumana(alt.transbordos[idx].tempoPedonalSeg, { incluirSegundosExatos: true })
+                                  : 'Não verificável'
+                              }}
+                            </div>
+                          </div>
+                          <div>
+                            <div class="fact-label">Percurso verificável</div>
+                            <div class="fact-value">
+                              {{ alt.transbordos[idx].percursoVerificavel ? 'Sim' : 'Não' }}
+                            </div>
+                          </div>
+                          <div>
+                            <div class="fact-label">Espera prolongada</div>
+                            <div class="fact-value">
+                              {{ alt.transbordos[idx].esperaProlongada ? 'Sim' : 'Não' }}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          v-if="alt.transbordos[idx].lacunasDados && alt.transbordos[idx].lacunasDados.length > 0"
+                          class="notice notice-warning"
+                        >
+                          <div class="notice-body">
+                            <TriangleAlert :size="16" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
+                            <div>
+                              <strong>Lacunas de dados identificadas:</strong>
+                              <span class="mono"> {{ alt.transbordos[idx].lacunasDados.join(', ') }}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <TechnicalDetails
+                          label="Justificação original, regras e fontes"
+                          open-label="Ocultar justificação e regras"
+                        >
+                          <div class="stack-sm">
+                            <div class="quote-box">{{ alt.transbordos[idx].justificacao }}</div>
+                            <dl class="meta-dl">
+                              <div>
+                                <dt>Identificador do transbordo</dt>
+                                <dd class="mono">{{ alt.transbordos[idx].transbordoId }}</dd>
+                              </div>
+                              <div>
+                                <dt>Regras aplicadas</dt>
+                                <dd class="tag-list">
+                                  <span v-for="r in alt.transbordos[idx].regrasAplicadas" :key="r" class="tag-plain">
+                                    {{ r }}
+                                  </span>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Fontes</dt>
+                                <dd class="tag-list">
+                                  <span v-for="f in alt.transbordos[idx].fontes" :key="f" class="tag-plain">
+                                    {{ f }}
+                                  </span>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Lacunas de dados</dt>
+                                <dd>
+                                  {{
+                                    alt.transbordos[idx].lacunasDados && alt.transbordos[idx].lacunasDados.length > 0
+                                      ? alt.transbordos[idx].lacunasDados.join(', ')
+                                      : 'Nenhuma lacuna identificada'
+                                  }}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+                        </TechnicalDetails>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Última paragem da alternativa (termina a linha vertical) -->
+                  <div v-if="idx === alt.segmentos.length - 1" class="tl-row is-last">
+                    <div class="tl-time">{{ seg.horaChegada }}</div>
+                    <div class="tl-track" aria-hidden="true">
+                      <span class="tl-dot is-end"></span>
+                    </div>
+                    <div class="tl-body">
+                      <div>
+                        <span class="tl-stop-name">{{ seg.destinoNome || `Paragem ${seg.destinoId}` }}</span>
+                        <span class="tl-stop-code mono">Paragem {{ seg.destinoId }}</span>
+                      </div>
+                      <div v-if="(alt.transbordos || []).length === 0" class="tl-leg-meta">
+                        Viagem direta sem transbordo.
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
+
+      <!-- Envelope MSG05 completo para verificação académica -->
+      <TechnicalDetails
+        label="Envelope MSG05 (JSON)"
+        open-label="Ocultar envelope MSG05"
+        boxed
+      >
+        <pre class="json-block">{{ JSON.stringify(detalhe.resultado.msg05Completa, null, 2) }}</pre>
+      </TechnicalDetails>
     </template>
   </div>
 </template>

@@ -209,8 +209,6 @@ class IntegracaoPipelineCompletaB3B4Test {
         EnvelopeMensagem msg01 = MensagemJson.ler(MAPPER.writeValueAsString(msg01Node));
 
         repoPg.registarAnalisePendente(msg01, agora);
-        // Regista conclusão de B1 no Postgres para desbloquear a guarda de ordem de B2 -> B3 -> B4 -> COMP06
-        assertTrue(repoPg.registarConclusaoEtapa(EtapaPipeline.COMP02_B1, analysisId, msg01Id, agora));
 
         SeletorServicosB1 b1 = new SeletorServicosB1(ofertaJunho);
         PesquisadorAlternativasB2 b2 = new PesquisadorAlternativasB2();
@@ -220,21 +218,29 @@ class IntegracaoPipelineCompletaB3B4Test {
 
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
 
-        try (CamelContext context = new DefaultCamelContext()) {
+        try (CamelContext context = new DefaultCamelContext();
+             ProducerTemplate eventos = context.createProducerTemplate()) {
+            var ctrlB1 = pt.interlink.persistencia.RotaEstadoComp06.emissor(EtapaPipeline.COMP02_B1, cfg, BROKER, eventos);
+            var ctrlB2 = pt.interlink.persistencia.RotaEstadoComp06.emissor(EtapaPipeline.COMP03_B2, cfg, BROKER, eventos);
+            var ctrlB3 = pt.interlink.persistencia.RotaEstadoComp06.emissor(EtapaPipeline.COMP04_B3, cfg, BROKER, eventos);
+            var ctrlB4 = pt.interlink.persistencia.RotaEstadoComp06.emissor(EtapaPipeline.COMP05_B4, cfg, BROKER, eventos);
+
             context.addRoutes(RotaSubmissaoPedido.criarParaKafka(BROKER));
             context.addRoutes(new RotaSelecaoB1(
-                    "kafka:" + RotaSelecaoB1.TOPICO_ENTRADA + "?brokers=" + BROKER + "&groupId=g-b1-" + sufixo + "&autoOffsetReset=earliest",
-                    "kafka:" + RotaSelecaoB1.TOPICO_SAIDA + "?brokers=" + BROKER,
-                    b1
+                    "kafka:" + RotaSelecaoB1.TOPICO_ENTRADA + "?brokers=" + BROKER + "&groupId=g-b1-" + sufixo
+                            + "&autoOffsetReset=earliest&autoCommitEnable=false&allowManualCommit=true&breakOnFirstError=true",
+                    "kafka:" + RotaSelecaoB1.TOPICO_SAIDA + "?brokers=" + BROKER + "&synchronous=true",
+                    b1, ctrlB1, relogio
             ));
             context.addRoutes(new RotaPesquisaB2(
                     "kafka:" + RotaPesquisaB2.TOPICO_ENTRADA + "?brokers=" + BROKER + "&groupId=g-b2-" + sufixo
                             + "&autoOffsetReset=earliest&autoCommitEnable=false&allowManualCommit=true&breakOnFirstError=true",
                     "kafka:" + RotaPesquisaB2.TOPICO_SAIDA + "?brokers=" + BROKER + "&synchronous=true",
-                    b2, repoPg, relogio
+                    b2, ctrlB2, relogio
             ));
-            context.addRoutes(RotaAvaliacaoB3.criarParaKafka(BROKER, "g-b3-" + sufixo, b3, repoPg, relogio));
-            context.addRoutes(RotaClassificacaoB4.criarParaKafka(BROKER, "g-b4-" + sufixo, b4, repoPg, relogio));
+            context.addRoutes(RotaAvaliacaoB3.criarParaKafka(BROKER, "g-b3-" + sufixo, b3, ctrlB3, relogio));
+            context.addRoutes(RotaClassificacaoB4.criarParaKafka(BROKER, "g-b4-" + sufixo, b4, ctrlB4, relogio));
+            context.addRoutes(new pt.interlink.persistencia.RotaEstadoComp06(BROKER, "g-est-" + sufixo, repoPg));
             context.addRoutes(RotaPersistenciaComp06.criarParaKafka(BROKER, "g-c6-" + sufixo, null, comp06));
             context.start();
 

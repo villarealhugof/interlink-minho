@@ -2,6 +2,8 @@ package pt.interlink.rejeitados;
 
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import pt.interlink.persistencia.ContratoEstadoPipeline;
 
 import java.time.Clock;
@@ -19,6 +21,7 @@ import java.util.Objects;
  */
 public class PublicadorRejeitados {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PublicadorRejeitados.class);
     public static final String TOPICO_REJEITADOS = "analise.rejeitados";
 
     /** Abstração de envio para permitir ligação a Apache Camel/Kafka ou simulação de falhas em testes. */
@@ -71,14 +74,26 @@ public class PublicadorRejeitados {
     public int publicarPendentes() throws Exception {
         List<OcorrenciaPendente> pendentes = repositorio.listarOcorrenciasPendentes();
         int publicadas = 0;
+        Exception ultimaFalha = null;
 
         for (OcorrenciaPendente pendente : pendentes) {
-            String json = OcorrenciaJson.escrever(pendente.ocorrencia());
-            enviador.enviar(pendente.chaveKafka(), json);
+            try {
+                String json = OcorrenciaJson.escrever(pendente.ocorrencia());
+                enviador.enviar(pendente.chaveKafka(), json);
 
-            // Só marca como PUBLICADA depois de o envio ser confirmado sem erro
-            repositorio.marcarOcorrenciaPublicada(pendente.ocorrencia().errorId(), clock.instant());
-            publicadas++;
+                // Só marca como PUBLICADA depois de o envio ser confirmado sem erro
+                repositorio.marcarOcorrenciaPublicada(pendente.ocorrencia().errorId(), clock.instant());
+                publicadas++;
+                LOG.info("[OUTBOX] errorId={} analysisId={} code={} evento=REJEICAO_PUBLICADA",
+                        pendente.ocorrencia().errorId(), pendente.ocorrencia().analysisId(), pendente.ocorrencia().code());
+            } catch (Exception e) {
+                ultimaFalha = e;
+                LOG.warn("[OUTBOX] errorId={} analysisId={} evento=FALHA_PUBLICACAO motivo={}",
+                        pendente.ocorrencia().errorId(), pendente.ocorrencia().analysisId(), e.getMessage());
+            }
+        }
+        if (ultimaFalha != null) {
+            throw ultimaFalha;
         }
         return publicadas;
     }

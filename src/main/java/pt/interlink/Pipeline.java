@@ -5,6 +5,7 @@ import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 
+import pt.interlink.auditoria.RotaAuditoriaRecombinacao;
 import pt.interlink.avaliacao.AvaliadorTransbordosB3;
 import pt.interlink.avaliacao.RotaAvaliacaoB3;
 
@@ -15,6 +16,8 @@ import pt.interlink.pedido.PedidoCli;
 import pt.interlink.pedido.RotaSubmissaoPedido;
 
 import pt.interlink.persistencia.ConfiguracaoPostgres;
+import pt.interlink.persistencia.RotaEstadoComp06;
+import pt.interlink.persistencia.EtapaPipeline;
 import pt.interlink.persistencia.RepositorioPipelinePostgres;
 import pt.interlink.persistencia.ProcessadorPersistenciaComp06;
 import pt.interlink.persistencia.RotaPersistenciaComp06;
@@ -80,10 +83,8 @@ public final class Pipeline {
                 "OFERTA_VERSION", "TUB-2026-v1"
         );
 
-        RepositorioPipelinePostgres repositorio =
-                new RepositorioPipelinePostgres(
-                        ConfiguracaoPostgres.deAmbiente()
-                );
+        ConfiguracaoPostgres cfg = ConfiguracaoPostgres.deAmbiente();
+        RepositorioPipelinePostgres repositorio = new RepositorioPipelinePostgres(cfg);
 
         // Interface Web de Demonstração + API HTTP (COMP01 e COMP06 — tarefas 26 a 28)
         if ("web".equals(componente)) {
@@ -91,6 +92,11 @@ public final class Pipeline {
             return;
         }
 
+        CamelContext contexto = new DefaultCamelContext();
+        ProducerTemplate eventos = switch (componente) {
+            case "b1", "b2", "b3", "b4" -> contexto.createProducerTemplate();
+            default -> null;
+        };
         RouteBuilder rota = switch (componente) {
 
             case "b1" -> {
@@ -109,7 +115,7 @@ public final class Pipeline {
                 yield RotaSelecaoB1.criarParaKafka(
                         brokers,
                         seletor,
-                        repositorio
+                        RotaEstadoComp06.emissor(EtapaPipeline.COMP02_B1, cfg, brokers, eventos)
                 );
             }
 
@@ -122,7 +128,7 @@ public final class Pipeline {
                 yield RotaPesquisaB2.criarParaKafka(
                         brokers,
                         pesquisador,
-                        repositorio
+                        RotaEstadoComp06.emissor(EtapaPipeline.COMP03_B2, cfg, brokers, eventos)
                 );
             }
 
@@ -147,7 +153,7 @@ public final class Pipeline {
                 yield RotaAvaliacaoB3.criarParaKafka(
                         brokers,
                         avaliador,
-                        repositorio
+                        RotaEstadoComp06.emissor(EtapaPipeline.COMP04_B3, cfg, brokers, eventos)
                 );
             }
 
@@ -166,7 +172,7 @@ public final class Pipeline {
                 yield RotaClassificacaoB4.criarParaKafka(
                         brokers,
                         classificador,
-                        repositorio
+                        RotaEstadoComp06.emissor(EtapaPipeline.COMP05_B4, cfg, brokers, eventos)
                 );
             }
 
@@ -202,19 +208,26 @@ public final class Pipeline {
                 );
             }
 
+            case "auditoria" -> RotaAuditoriaRecombinacao.criarParaKafka(
+                    brokers,
+                    ambiente("TOPICO_ENTRADA", "analise.transbordos-para-auditoria"),
+                    ambiente("TOPICO_SAIDA", "analise.transbordos-avaliados"),
+                    ambiente("GROUP_ID", RotaAuditoriaRecombinacao.GRUPO_PADRAO)
+            );
+
             default -> throw new IllegalArgumentException(
                     "Componente desconhecido: " + componente
             );
         };
 
-        CamelContext contexto = new DefaultCamelContext();
 
         CountDownLatch terminar = new CountDownLatch(1);
 
         Runtime.getRuntime().addShutdownHook(
                 new Thread(() -> {
                     try {
-                        contexto.stop();
+                        if (eventos != null) eventos.close();
+                    contexto.stop();
                     } catch (Exception e) {
                         System.err.println(
                                 "Erro ao terminar o componente: "
@@ -228,6 +241,9 @@ public final class Pipeline {
 
         try {
 
+            if ("persistencia".equals(componente)) {
+                contexto.addRoutes(new RotaEstadoComp06(brokers, repositorio));
+            }
             contexto.addRoutes(rota);
             contexto.start();
 

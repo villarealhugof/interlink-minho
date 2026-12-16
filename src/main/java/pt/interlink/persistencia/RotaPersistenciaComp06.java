@@ -1,11 +1,15 @@
 package pt.interlink.persistencia;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
 import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import pt.interlink.persistencia.ResultadoPersistenciaComp06.DecisaoPersistencia;
 import pt.interlink.rejeitados.OrigemMensagem;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 
 import java.util.Objects;
 
@@ -24,6 +28,8 @@ import java.util.Objects;
  */
 public class RotaPersistenciaComp06 extends RouteBuilder {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RotaPersistenciaComp06.class);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     public static final String ROUTE_ID = "rota-comp06-persistencia";
     public static final String TOPICO_ENTRADA = ProcessadorPersistenciaComp06.TOPICO_ENTRADA;
     public static final String GRUPO_CONSUMIDOR = "interlink-comp06-persistencia";
@@ -56,7 +62,7 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
             String brokers,
             ProcessadorPersistenciaComp06 processador
     ) {
-        return criarParaKafka(brokers, GRUPO_CONSUMIDOR, null, processador);
+        return criarParaKafka(brokers, ConfiguracaoPipeline.groupId(GRUPO_CONSUMIDOR), null, processador);
     }
 
     /** Fábrica Kafka parametrizável (permite indicar {@code groupId} e endpoint de confirmação). */
@@ -69,20 +75,32 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
         if (brokers == null || brokers.isBlank()) {
             throw new IllegalArgumentException("O endereço do broker Kafka é obrigatório.");
         }
-        String grupo = (groupId == null || groupId.isBlank()) ? GRUPO_CONSUMIDOR : groupId;
-        String entrada = "kafka:" + TOPICO_ENTRADA
+        String topico = ConfiguracaoPipeline.topicoEntrada(TOPICO_ENTRADA);
+        String grupo = (groupId == null || groupId.isBlank()) ? ConfiguracaoPipeline.groupId(GRUPO_CONSUMIDOR) : groupId;
+        String entrada = "kafka:" + topico
                 + "?brokers=" + brokers
                 + "&groupId=" + grupo
                 + "&autoOffsetReset=earliest"
                 + "&autoCommitEnable=false"
                 + "&allowManualCommit=true"
                 + "&breakOnFirstError=true"
-                + "&maxPartitionFetchBytes=10485760";
+                + "&maxPartitionFetchBytes=" + ConfiguracaoPipeline.kafkaMaxRequestBytes();
         return new RotaPersistenciaComp06(entrada, uriConfirmacao, processador);
+    }
+
+    private static final class ProgressoPendente extends IllegalStateException {
+        ProgressoPendente(String detalhe) { super(detalhe); }
     }
 
     @Override
     public void configure() {
+        // MSG05 pode chegar antes do evento de conclusão de B4 no outro tópico.
+        // Tentar localmente por um intervalo curto antes da reentrega Kafka.
+        onException(ProgressoPendente.class)
+                .maximumRedeliveries(ConfiguracaoPipeline.inteiroPositivo("ESTADO_TENTATIVAS", 5))
+                .redeliveryDelay(ConfiguracaoPipeline.ambienteLong("ESTADO_ESPERA_MS", 100))
+                .handled(false);
+
         var definicao = from(uriEntrada)
                 .routeId(ROUTE_ID)
                 .process(exchange -> {
@@ -101,12 +119,20 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
                     Integer particao = exchange.getMessage().getHeader(KafkaConstants.PARTITION, Integer.class);
                     Long offset = exchange.getMessage().getHeader(KafkaConstants.OFFSET, Long.class);
 
+                    long inicioNs = System.nanoTime();
                     OrigemMensagem origem = new OrigemMensagem(topico, particao, offset);
                     ResultadoPersistenciaComp06 resultado = processador.processarJson(msg05Json, origem);
+                    long duracaoMs = (System.nanoTime() - inicioNs) / 1_000_000L;
+
+                    LOG.info("[COMP06] replica={} analysisId={} messageId={} decisao={} particao={} offset={} duracaoMs={}",
+                            ConfiguracaoPipeline.identificadorReplica(),
+                            resultado.analysisId(),
+                            extrairMessageId(msg05Json),
+                            resultado.decisao(), particao, offset, duracaoMs);
 
                     if (resultado.decisao() == DecisaoPersistencia.FORA_DE_ORDEM_AGUARDAR) {
                         // Não confirmar o consumo: aguardar conclusão de B4 até deadlineAt (T06)
-                        throw new IllegalStateException(resultado.detalhe());
+                        throw new ProgressoPendente(resultado.detalhe());
                     }
 
                     exchange.getMessage().setBody(resultado);
@@ -123,6 +149,18 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
         KafkaManualCommit commit = exchange.getProperty(PROP_COMMIT, KafkaManualCommit.class);
         if (commit != null) {
             commit.commit();
+        }
+    }
+
+    private static String extrairMessageId(String msg05Json) {
+        if (msg05Json == null || msg05Json.isBlank()) {
+            return "desconhecido";
+        }
+        try {
+            String id = MAPPER.readTree(msg05Json).path("messageId").asText("");
+            return id.isBlank() ? "desconhecido" : id;
+        } catch (Exception e) {
+            return "desconhecido";
         }
     }
 }

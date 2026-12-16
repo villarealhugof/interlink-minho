@@ -130,7 +130,8 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
                     mensagem.deadlineAt(),
                     origem,
                     false,
-                    agora
+                    agora,
+                    paraJsonSeguro(mensagem)
             );
             EstadoAnalise estado = Optional.ofNullable(analises.get(analysisId))
                     .map(RegistoAnalise::estado)
@@ -167,7 +168,7 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
                     deadline,
                     origem,
                     agora
-            );
+            ).comMensagemOriginal(paraJsonSeguro(mensagem));
             if (analise != null) {
                 analises.put(analysisId, comEstadoTerminal(analise, EstadoAnalise.EXPIRADA, agora));
             }
@@ -269,10 +270,27 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
             boolean marcarAnaliseFalhada,
             Instant agora
     ) {
+        return registarFalhaDefinitiva(componentId, analysisId, messageId, code, reason,
+                deadlineAt, origem, marcarAnaliseFalhada, agora, null);
+    }
+
+    @Override
+    public synchronized OcorrenciaRejeicao registarFalhaDefinitiva(
+            String componentId,
+            String analysisId,
+            String messageId,
+            String code,
+            String reason,
+            Instant deadlineAt,
+            OrigemMensagem origem,
+            boolean marcarAnaliseFalhada,
+            Instant agora,
+            String originalPayload
+    ) {
         Objects.requireNonNull(agora, "agora é obrigatório");
         OcorrenciaRejeicao ocorrencia = criarOcorrencia(
                 componentId, analysisId, messageId, code, reason, deadlineAt, origem, agora
-        );
+        ).comMensagemOriginal(originalPayload);
         if (marcarAnaliseFalhada && analysisId != null && !analysisId.isBlank()) {
             RegistoAnalise analise = analises.get(analysisId);
             if (analise != null && !analise.estado().isTerminal()) {
@@ -290,6 +308,17 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     ) {
+        return registarEnvelopeDanificado(componentId, reason, origem, agora, null);
+    }
+
+    @Override
+    public synchronized OcorrenciaRejeicao registarEnvelopeDanificado(
+            String componentId,
+            String reason,
+            OrigemMensagem origem,
+            Instant agora,
+            String originalPayload
+    ) {
         Objects.requireNonNull(agora, "agora é obrigatório");
         OcorrenciaRejeicao ocorrencia = criarOcorrencia(
                 componentId,
@@ -300,7 +329,7 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
                 null,
                 origem,
                 agora
-        );
+        ).comMensagemOriginal(originalPayload);
         guardarPendente(ocorrencia, agora);
         return ocorrencia;
     }
@@ -311,6 +340,12 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     ) {
+        return processarMsg05Transacional(msg05, origem, agora, paraJsonSeguro(msg05));
+    }
+
+    @Override
+    public synchronized ResultadoPersistenciaComp06 processarMsg05Transacional(
+            EnvelopeMensagem msg05, OrigemMensagem origem, Instant agora, String original) {
         Objects.requireNonNull(msg05, "msg05 é obrigatória");
         Objects.requireNonNull(origem, "origem é obrigatória");
         Objects.requireNonNull(agora, "agora é obrigatório");
@@ -389,7 +424,7 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
                     deadline,
                     origem,
                     agora
-            );
+            ).comMensagemOriginal(original);
             analises.put(analysisId, comEstadoTerminal(analise, EstadoAnalise.EXPIRADA, agora));
             guardarPendente(ocorrencia, agora);
             return new ResultadoPersistenciaComp06(
@@ -628,6 +663,14 @@ public class RepositorioPipelineMemoria implements ContratoEstadoPipeline {
                 agora,
                 agora.plus(RETENCAO_30_DIAS)
         );
+    }
+
+    private static String paraJsonSeguro(Object obj) {
+        try {
+            return MAPPER.writeValueAsString(obj);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String chaveConsumo(String componentId, String messageId) {

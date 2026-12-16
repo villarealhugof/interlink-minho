@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -44,8 +43,17 @@ public class PesquisadorAlternativasB2 {
     private final Map<String, Map<String, Integer>> ligacoes;
     private final Supplier<String> geradorMessageId;
 
+    private static final int LIMITE_CACHE_IDEMPOTENCIA =
+            pt.interlink.suporte.ConfiguracaoPipeline.inteiroPositivo("B2_CACHE_ENTRADAS", 512);
+
     private final Map<String, ObjectNode> processadas =
-            new ConcurrentHashMap<>();
+            java.util.Collections.synchronizedMap(
+                    new java.util.LinkedHashMap<>(256, 0.75f, true) {
+                        @Override
+                        protected boolean removeEldestEntry(Map.Entry<String, ObjectNode> eldest) {
+                            return size() > LIMITE_CACHE_IDEMPOTENCIA;
+                        }
+                    });
 
     public PesquisadorAlternativasB2() {
         this(Clock.systemUTC(),
@@ -71,14 +79,11 @@ public class PesquisadorAlternativasB2 {
             String stopId,
             int sequencia,
             String horaChegada,
-            String horaPartida) {
-
-        int chegadaSeg() {
-            return TempoGtfs.paraSegundos(horaChegada);
-        }
-
-        int partidaSeg() {
-            return TempoGtfs.paraSegundos(horaPartida);
+            String horaPartida,
+            int chegadaSeg,
+            int partidaSeg) {
+        Paragem(String stopId, int sequencia, String chegada, String partida) {
+            this(stopId, sequencia, chegada, partida, TempoGtfs.paraSegundos(chegada), TempoGtfs.paraSegundos(partida));
         }
     }
 
@@ -105,22 +110,29 @@ public class PesquisadorAlternativasB2 {
             throws JsonProcessingException {
 
         return mapper.writeValueAsString(
-                pesquisar(mapper.readTree(msg02Json)));
+                pesquisarInterno(mapper.readTree(msg02Json)));
     }
 
     /**
      * Pesquisa idempotente por messageId.
      */
     public ObjectNode pesquisar(JsonNode msg02) {
+        return pesquisarInterno(msg02).deepCopy();
+    }
+
+    private ObjectNode pesquisarInterno(JsonNode msg02) {
 
         validarEntrada(msg02);
 
         String messageId = msg02.get("messageId").asText();
 
-        return processadas.computeIfAbsent(
-                messageId,
-                id -> construirMsg03(msg02)
-        ).deepCopy();
+        ObjectNode emCache = processadas.get(messageId);
+        if (emCache != null) {
+            return emCache;
+        }
+        ObjectNode resultado = construirMsg03(msg02);
+        processadas.put(messageId, resultado);
+        return resultado;
     }
 
     private ObjectNode construirMsg03(JsonNode msg02) {
@@ -238,10 +250,6 @@ public class PesquisadorAlternativasB2 {
                         texto(p, "horaChegada"),
                         texto(p, "horaPartida")
                 );
-
-                // Validar os horários GTFS.
-                paragem.chegadaSeg();
-                paragem.partidaSeg();
 
                 paragens.add(paragem);
             }

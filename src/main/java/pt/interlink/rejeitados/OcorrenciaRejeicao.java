@@ -1,5 +1,7 @@
 package pt.interlink.rejeitados;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.Instant;
 
 /**
@@ -32,8 +34,32 @@ public record OcorrenciaRejeicao(
         String code,
         String reason,
         Instant deadlineAt,
-        OrigemMensagem source
+        OrigemMensagem source,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String originalPayload
 ) {
+
+    public OcorrenciaRejeicao(
+            String errorId,
+            String schemaVersion,
+            Instant timestamp,
+            String analysisId,
+            String messageId,
+            String componentId,
+            String code,
+            String reason,
+            Instant deadlineAt,
+            OrigemMensagem source
+    ) {
+        this(errorId, schemaVersion, timestamp, analysisId, messageId, componentId, code, reason, deadlineAt, source, null);
+    }
+
+    /** Preserva a representação recebida, incluindo espaços e mensagens vazias. */
+    public OcorrenciaRejeicao comMensagemOriginal(String payloadOriginal) {
+        return new OcorrenciaRejeicao(
+                errorId, schemaVersion, timestamp, analysisId, messageId,
+                componentId, code, reason, deadlineAt, source, payloadOriginal
+        );
+    }
 
     public static final String SCHEMA_VERSION_PADRAO = "1.0";
     public static final String CODIGO_PRAZO_EXPIRADO = "PRAZO_EXPIRADO";

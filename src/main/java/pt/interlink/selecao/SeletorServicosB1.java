@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 import java.util.function.Supplier;
 
 /**
@@ -68,7 +68,14 @@ public class SeletorServicosB1 {
     private final Supplier<String> geradorMessageId;
 
     /** Registo de idempotência: messageId da MSG01 já processada → MSG02 produzida. */
-    private final Map<String, ObjectNode> processadas = new ConcurrentHashMap<>();
+    private static final int CAPACIDADE = ConfiguracaoPipeline.inteiroPositivo("B1_CACHE_ENTRADAS", 8);
+    private final Map<String, ObjectNode> processadas = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(8, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ObjectNode> anterior) {
+                    return size() > CAPACIDADE;
+                }
+            });
 
     /**
      * Construtor de produção: usa o relógio UTC do sistema e UUID aleatório para cada {@code messageId}.
@@ -108,7 +115,7 @@ public class SeletorServicosB1 {
      */
     public String selecionarJson(String msg01Json) throws JsonProcessingException {
         JsonNode entrada = mapper.readTree(msg01Json);
-        return mapper.writeValueAsString(selecionar(entrada));
+        return mapper.writeValueAsString(selecionarInterno(entrada));
     }
 
     /**
@@ -127,11 +134,15 @@ public class SeletorServicosB1 {
      * @return árvore JSON correspondente à MSG02 (cópia; alterá-la não afeta o registo).
      */
     public ObjectNode selecionar(JsonNode msg01) {
+        return selecionarInterno(msg01).deepCopy();
+    }
+
+    private ObjectNode selecionarInterno(JsonNode msg01) {
         RepositorioOfertaGtfs oferta = validarEntrada(msg01);
 
         String msg01Id = msg01.path("messageId").asText();
         ObjectNode msg02 = processadas.computeIfAbsent(msg01Id, id -> construirMsg02(msg01, oferta));
-        return msg02.deepCopy();
+        return msg02;
     }
 
     /** Constrói a MSG02 (chamado apenas na primeira receção de cada MSG01). */
@@ -228,6 +239,21 @@ public class SeletorServicosB1 {
             if (payload.path(campo).asText().isBlank()) {
                 throw new IllegalArgumentException("MSG01 inválida: payload." + campo + " é obrigatório.");
             }
+        }
+        try {
+            LocalDate.parse(payload.path("dataAnalise").asText());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException(
+                    "MSG01 inválida: payload.dataAnalise malformada (" + payload.path("dataAnalise").asText() + ").", e
+            );
+        }
+        int inicioSeg = TempoGtfs.paraSegundos(payload.path("horaInicio").asText());
+        int fimSeg = TempoGtfs.paraSegundos(payload.path("horaFim").asText());
+        if (fimSeg < inicioSeg) {
+            throw new IllegalArgumentException(
+                    "MSG01 inválida: payload.horaFim (" + payload.path("horaFim").asText()
+                            + ") é anterior a payload.horaInicio (" + payload.path("horaInicio").asText() + ")."
+            );
         }
         String ofertaPedida = msg01.path("ofertaVersion").asText();
         RepositorioOfertaGtfs oferta = resolver.apply(ofertaPedida);

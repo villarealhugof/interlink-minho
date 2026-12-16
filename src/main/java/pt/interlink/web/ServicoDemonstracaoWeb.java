@@ -232,7 +232,7 @@ public class ServicoDemonstracaoWeb {
         raiz.set("resumoAlertas", alertas.path("resumo"));
         raiz.put("ofertaOutubroVersion", OFERTA_OUTUBRO);
         raiz.put("criteriosVersion", CRITERIOS_PADRAO);
-        raiz.put("prazoGlobalSeg", 60);
+        raiz.put("prazoGlobalSeg", pt.interlink.suporte.ConfiguracaoPipeline.prazoSegundos());
         raiz.put("totalParagensCatalogadas", catalogo.paragens().size());
 
         Optional<CriterioAvaliacao> critOpt = repositorioCriterios.obterPorVersao(CRITERIOS_PADRAO);

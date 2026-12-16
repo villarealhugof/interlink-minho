@@ -3,6 +3,7 @@ package pt.interlink.pedido;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import pt.interlink.mensagens.EnvelopeMensagem;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -12,8 +13,6 @@ import java.util.UUID;
 
 public final class SubmissaoPedido {
 
-    private static final long PRAZO_SEGUNDOS = 60;
-
     private static final DateTimeFormatter FORMATO_HORA =
             DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -21,12 +20,22 @@ public final class SubmissaoPedido {
 
     private final Clock clock;
 
+    private final long prazoSegundos;
+
     public SubmissaoPedido() {
         this(Clock.systemUTC());
     }
 
     public SubmissaoPedido(Clock clock) {
+        this(clock, ConfiguracaoPipeline.prazoSegundos());
+    }
+
+    public SubmissaoPedido(Clock clock, long prazoSegundos) {
         this.clock = Objects.requireNonNull(clock);
+        if (prazoSegundos <= 0) {
+            throw new IllegalArgumentException("prazoSegundos tem de ser positivo.");
+        }
+        this.prazoSegundos = prazoSegundos;
     }
 
     public EnvelopeMensagem criarMensagem(
@@ -44,7 +53,7 @@ public final class SubmissaoPedido {
         Instant timestamp = clock.instant();
 
         Instant deadlineAt =
-                timestamp.plusSeconds(PRAZO_SEGUNDOS);
+                timestamp.plusSeconds(prazoSegundos);
 
         String messageId = UUID.randomUUID().toString();
 

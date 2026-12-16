@@ -56,7 +56,8 @@ public class ProcessadorPersistenciaComp06 {
                     COMPONENT_ID,
                     "Mensagem vazia ou nula recebida em COMP06.",
                     origem,
-                    agora
+                    agora,
+                    msg05Json
             );
             return new ResultadoPersistenciaComp06(
                     DecisaoPersistencia.ENVELOPE_DANIFICADO_REJEITADO,
@@ -75,7 +76,8 @@ public class ProcessadorPersistenciaComp06 {
                     COMPONENT_ID,
                     "Envelope JSON danificado ou ilegível em COMP06: " + e.getOriginalMessage(),
                     origem,
-                    agora
+                    agora,
+                    msg05Json
             );
             return new ResultadoPersistenciaComp06(
                     DecisaoPersistencia.ENVELOPE_DANIFICADO_REJEITADO,
@@ -86,27 +88,33 @@ public class ProcessadorPersistenciaComp06 {
             );
         }
 
-        return processarEnvelope(msg05, origem, agora);
+        return processarEnvelope(msg05, msg05Json, origem, agora);
     }
 
     /** Processa um envelope {@code MSG05} já desserializado. */
     public ResultadoPersistenciaComp06 processarEnvelope(EnvelopeMensagem msg05, OrigemMensagem origem) {
-        return processarEnvelope(msg05, origem, clock.instant());
+        return processarEnvelope(msg05, paraJsonSeguro(msg05), origem, clock.instant());
     }
 
     private ResultadoPersistenciaComp06 processarEnvelope(
             EnvelopeMensagem msg05,
+            String mensagemOriginal,
             OrigemMensagem origem,
             Instant agora
     ) {
         if (msg05 == null
                 || msg05.analysisId() == null || msg05.analysisId().isBlank()
-                || msg05.messageId() == null || msg05.messageId().isBlank()) {
+                || msg05.messageId() == null || msg05.messageId().isBlank()
+                || msg05.deadlineAt() == null
+                || msg05.schemaVersion() == null || msg05.schemaVersion().isBlank()
+                || msg05.ofertaVersion() == null || msg05.ofertaVersion().isBlank()
+                || msg05.criteriosVersion() == null || msg05.criteriosVersion().isBlank()) {
             OcorrenciaRejeicao ocorrencia = repositorio.registarEnvelopeDanificado(
                     COMPONENT_ID,
-                    "Envelope MSG05 inválido: analysisId e messageId são obrigatórios.",
+                    "Envelope MSG05 inválido: analysisId, messageId, deadlineAt e versões são obrigatórios.",
                     origem,
-                    agora
+                    agora,
+                    mensagemOriginal
             );
             return new ResultadoPersistenciaComp06(
                     DecisaoPersistencia.ENVELOPE_DANIFICADO_REJEITADO,
@@ -127,7 +135,8 @@ public class ProcessadorPersistenciaComp06 {
                     msg05.deadlineAt(),
                     origem,
                     false,
-                    agora
+                    agora,
+                    mensagemOriginal
             );
             EstadoAnalise estadoAtual = repositorio.obterAnalise(msg05.analysisId())
                     .map(RegistoAnalise::estado)
@@ -151,7 +160,8 @@ public class ProcessadorPersistenciaComp06 {
                     msg05.deadlineAt(),
                     origem,
                     true,
-                    agora
+                    agora,
+                    mensagemOriginal
             );
             EstadoAnalise estadoAtual = repositorio.obterAnalise(msg05.analysisId())
                     .map(RegistoAnalise::estado)
@@ -165,6 +175,17 @@ public class ProcessadorPersistenciaComp06 {
             );
         }
 
-        return repositorio.processarMsg05Transacional(msg05, origem, agora);
+        return repositorio.processarMsg05Transacional(msg05, origem, agora, mensagemOriginal);
+    }
+
+    private static String paraJsonSeguro(EnvelopeMensagem msg) {
+        if (msg == null) {
+            return null;
+        }
+        try {
+            return MensagemJson.escrever(msg);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

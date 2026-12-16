@@ -174,7 +174,7 @@ class IntegracaoPostgresKafkaTest {
     @Test
     @DisplayName("PostgreSQL 17 + Kafka 3.9.1: T05 (expiração) + Recuperação pós-reinício em analise.rejeitados + Diagnóstico idempotente")
     void postgresEKafkaExpiracaoRecuperacaoEDiagnostico() throws Exception {
-        Assumptions.assumeTrue(kafkaDisponivel, "Kafka não acessível em localhost:9092; teste ignorado.");
+        Assumptions.assumeTrue(kafkaDisponivel, "Kafka não acessível em " + BROKER + "; teste ignorado.");
 
         String analysisId = "ANA-EXP-" + UUID.randomUUID();
         String errorId = "ERR-EXP-" + UUID.randomUUID();
@@ -246,7 +246,7 @@ class IntegracaoPostgresKafkaTest {
     @Test
     @DisplayName("PostgreSQL 17 + Kafka 3.9.1: Fluxo real B3 -> Kafka -> B4 -> Kafka -> COMP06 -> PostgreSQL")
     void fluxoRealCamelKafkaB3B4Comp06Postgres() throws Exception {
-        Assumptions.assumeTrue(kafkaDisponivel, "Kafka não acessível em localhost:9092; teste ignorado.");
+        Assumptions.assumeTrue(kafkaDisponivel, "Kafka não acessível em " + BROKER + "; teste ignorado.");
 
         RepositorioCriterios criterios = RepositorioCriterios.carregarDeFicheiro(Path.of("dados/criterios.json"));
         RepositorioGeografiaPedonal geografia = RepositorioGeografiaPedonal.carregarDeFicheiro(Path.of("dados/geografia_pedonal.json"));

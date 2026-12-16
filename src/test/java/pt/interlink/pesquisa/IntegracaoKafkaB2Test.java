@@ -132,13 +132,18 @@ class IntegracaoKafkaB2Test {
                      configConsumidor)) {
 
             var particoes = List.of(
-                    new TopicPartition(
-                            "analise.servicos-ativos", 0),
-                    new TopicPartition(
-                            "analise.alternativas-candidatas", 0),
-                    new TopicPartition(
-                            "analise.transbordos-avaliados", 0)
-            );
+                    "analise.servicos-ativos",
+                    "analise.alternativas-candidatas",
+                    "analise.transbordos-avaliados"
+            ).stream()
+                    .flatMap(topico -> {
+                        var infos = consumidor.partitionsFor(topico);
+                        if (infos == null || infos.isEmpty()) {
+                            return java.util.stream.Stream.of(new TopicPartition(topico, 0));
+                        }
+                        return infos.stream().map(info -> new TopicPartition(topico, info.partition()));
+                    })
+                    .toList();
 
             consumidor.assign(particoes);
             consumidor.seekToEnd(particoes);

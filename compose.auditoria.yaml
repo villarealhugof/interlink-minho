@@ -1,0 +1,45 @@
+# docker compose -f compose.yaml -f compose.auditoria.yaml up -d --build
+# B4 mantém o tópico e os offsets originais. A auditoria só recebe novas saídas de B3.
+services:
+  topico-auditoria:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command:
+      - --bootstrap-server
+      - kafka:29092
+      - --create
+      - --if-not-exists
+      - --partitions
+      - "3"
+      - --replication-factor
+      - "1"
+      - --config
+      - max.message.bytes=${KAFKA_MAX_REQUEST_BYTES:-10485760}
+      - --topic
+      - analise.transbordos-para-auditoria
+
+  b3:
+    depends_on:
+      topico-auditoria:
+        condition: service_completed_successfully
+    environment:
+      TOPICO_SAIDA: analise.transbordos-para-auditoria
+
+  auditoria:
+    image: interlink-pipeline:local
+    build: .
+    depends_on:
+      topicos:
+        condition: service_completed_successfully
+      topico-auditoria:
+        condition: service_completed_successfully
+    command: ["auditoria"]
+    environment:
+      KAFKA_MAX_REQUEST_BYTES: "${KAFKA_MAX_REQUEST_BYTES:-10485760}"
+      BROKERS: kafka:29092
+      TOPICO_ENTRADA: analise.transbordos-para-auditoria
+      TOPICO_SAIDA: analise.transbordos-avaliados
+      GROUP_ID: interlink-auditoria-recombinacao

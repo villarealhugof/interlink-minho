@@ -1,0 +1,25 @@
+# docker compose -p interlink-rnf -f compose.yaml -f compose.rnf.yaml run --build --rm ensaio
+name: interlink-rnf
+services:
+  kafka:
+    ports: !reset []
+  postgres:
+    ports: !reset []
+  web:
+    ports: !reset []
+    environment:
+      GTFS_URL: ""
+      GTFS_RT_URL: ""
+      GTFS_TUB_URL: ""
+  ensaio:
+    image: maven:3.9.9-eclipse-temurin-21
+    depends_on: [web, b1, b2, b3, b4, persistencia, publicador-rejeitados, diagnostico-rejeitados]
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+      - maven-rnf:/root/.m2
+    tmpfs:
+      - /work/target
+    command: ["mvn", "-B", "-Drnf.kafka=true", "-Dtest=EnsaioRnfTest#cargaSustentada", "test"]
+volumes:
+  maven-rnf:

@@ -4,7 +4,7 @@
 > Esquema SQL: `src/main/resources/db/schema.sql`  
 > Pacotes Java: `pt.interlink.persistencia` e `pt.interlink.rejeitados`
 
-Este documento descreve o esquema PostgreSQL e a interface Java comum (`ContratoEstadoPipeline`) disponibilizados aos responsáveis por `COMP01` e pelos filtros `B1–B4` (`COMP02` a `COMP05`), sem alterar código dos restantes componentes.
+Este documento descreve o esquema PostgreSQL e as interfaces Java de controlo e persistência (`ControloFiltro` / `ControloFiltroKafka` nos filtros `B1–B4` e `ContratoEstadoPipeline` em `COMP01` e `COMP06`).
 
 ---
 
@@ -30,8 +30,9 @@ repo.inicializarEsquema();
 
 | Tabela | Chave / Unicidade | Finalidade | Retenção (secção 5.5 M3) |
 |---|---|---|---|
-| `analises` | `PK (analysis_id)` | Estado global (`Pendente`, `Em processamento`, `A persistir`, `Concluída`, `Falhada`, `Expirada`), última etapa concluída, versões e `deadline_at`. | Execução + 30 dias após estado terminal |
-| `consumos_mensagens` | `PK (component_id, message_id)` e `UNIQUE (analysis_id, component_id)` | Idempotência por componente e `messageId`, evitando efeitos duplicados por análise/etapa (T02/T03). | Execução + 30 dias após fecho |
+| `analises` | `PK (analysis_id)` | Estado global (`Pendente`, `Em processamento`, `A persistir`, `Concluída`, `Falhada`, `Expirada`), última etapa concluída, versões e `deadline_at`. Criada por `COMP01` e atualizada em exclusivo por `COMP06` (`RotaEstadoComp06` e `RotaPersistenciaComp06`). | Execução + 30 dias após estado terminal |
+| `consumos_b1` .. `consumos_b4` | `PK (analysis_id)` e `UNIQUE (message_id)` | Tabela privada de idempotência por filtro (`B1`–`B4`), acessível apenas às réplicas do próprio filtro (sem leitura nem escrita entre filtros). | Execução |
+| `consumos_mensagens` | `PK (component_id, message_id)` e `UNIQUE (analysis_id, component_id)` | Projeção consolidada de consumo idempotente mantida exclusivamente por `COMP06`. | Execução + 30 dias após fecho |
 | `resultados_analise` | `PK (analysis_id)` | Resultado consolidado final gravado por `COMP06` (`DResultadosAnalise`), garantindo unicidade por `analysisId`. | 30 dias após conclusão |
 | `ocorrencias_pendentes` | `PK (error_id)` | Caixa de saída transacional (*Transactional Outbox*) para publicação recuperável em `analise.rejeitados`. | Até confirmação de publicação |
 | `diagnostico_rejeitados` | `PK (error_id)` | Registo técnico mantido pelo consumidor idempotente de `analise.rejeitados`. | 30 dias após publicação |
@@ -53,43 +54,19 @@ Cria o registo em `analises` com `estado = 'Pendente'`, `ultima_etapa_concluida 
 
 ### 3.2. Filtros `B1` (`COMP02`), `B2` (`COMP03`), `B3` (`COMP04`) e `B4` (`COMP05`)
 
-Antes de executar a lógica do filtro:
+Em execução distribuída (`Pipeline.java` / `compose.yaml`), os filtros **não leem nem escrevem nas tabelas globais** (`analises`, `consumos_mensagens`, `ocorrencias_pendentes`). Cada filtro usa `ControloFiltroKafka` (via `RotaEstadoComp06.emissor(...)`):
 
-```java
-OrigemMensagem origem = new OrigemMensagem(topicoEntrada, particao, offset);
-ResultadoValidacaoEtapa validacao = repo.verificarEntradaEtapa(
-        EtapaPipeline.COMP04_B3, // ou COMP02_B1, COMP03_B2, COMP05_B4
-        envelopeEntrada,
-        origem,
-        Instant.now()
-);
+- **Idempotência isolada por filtro:** consulta e grava exclusivamente a sua tabela privada (`consumos_b1`..`consumos_b4`), partilhada apenas entre réplicas do mesmo filtro (ex.: 3 réplicas de `b3`).
+- **Validação local sobre o envelope Kafka:** verifica `sequenceNumber` esperado e `deadlineAt` diretamente na mensagem recebida, sem consultar o estado de outros filtros na base de dados.
+- **Projeção assíncrona via `analise.estado`:** cada conclusão ou rejeição é publicada de forma síncrona como `EventoFiltro` no tópico Kafka `analise.estado`. O serviço `persistencia` (`COMP06` / `RotaEstadoComp06`) é o **único consumidor e escritor** que projeta estes eventos em `analises`, `consumos_mensagens` e `ocorrencias_pendentes` (garantindo transições não-regressivas e idempotência).
 
-if (!validacao.deveProcessar()) {
-    // DUPLICADA_IGNORAR / TERMINAL_IGNORAR -> confirmar offset sem repetir efeitos (T02)
-    // FORA_DE_ORDEM_AGUARDAR -> aguardar dependência até deadlineAt (T06)
-    // EXPIRADA_REJEITAR -> análise marcada como Expirada + PRAZO_EXPIRADO já em ocorrencias_pendentes
-    // SEQUENCIA_INVALIDA_REJEITAR -> ocorrência SEQUENCIA_INVALIDA já em ocorrencias_pendentes
-    return;
-}
-
-// ... executar transformação do filtro e publicar mensagem seguinte ...
-
-repo.registarConclusaoEtapa(
-        EtapaPipeline.COMP04_B3,
-        envelopeEntrada.analysisId(),
-        envelopeEntrada.messageId(),
-        Instant.now()
-);
-```
-
-- `B1`, `B2` e `B3` atualizam o estado para `Em processamento`.
-- `B4` (`COMP05`) atualiza o estado para `A persistir`, preparando a entrega da `MSG05` a `COMP06`.
+*(Nota: em testes unitários em memória, `RepositorioPipelineMemoria` implementa a mesma interface `ControloFiltro`, preservando compatibilidade com toda a bateria de testes.)*
 
 ### 3.3. Tratamento de Expiração e Falha Definitiva (`analise.rejeitados`)
 
-- **Prazo ultrapassado (`agora > deadlineAt`):** o próprio `verificarEntradaEtapa` (em B1–B4) ou `processarMsg05Transacional` (em COMP06) atualiza a análise para `Expirada` e grava a ocorrência `PRAZO_EXPIRADO` em `ocorrencias_pendentes` **na mesma transação**.
-- **Envelope danificado:** chamar `repo.registarEnvelopeDanificado(componentId, motivo, origem, Instant.now())` — guarda ocorrência com `analysisId = null`, `messageId = null`, `deadlineAt = null` e `chaveKafka = errorId`.
-- **Falha definitiva:** chamar `repo.registarFalhaDefinitiva(...)` com `marcarAnaliseFalhada = true` apenas quando a ocorrência impede definitivamente a continuação daquela análise (sem afetar outras análises — cenário T08).
+- **Prazo ultrapassado (`agora > deadlineAt`):** em `B1–B4`, `ControloFiltroKafka.verificarEntradaEtapa(...)` emite um `EventoFiltro` terminal com `PRAZO_EXPIRADO` para `analise.estado`, e `COMP06` (`RotaEstadoComp06`) atualiza `analises` para `Expirada` e grava a ocorrência em `ocorrencias_pendentes` **na mesma transação**; em `COMP06`, `processarMsg05Transacional` faz o mesmo diretamente.
+- **Envelope danificado:** `registarEnvelopeDanificado(componentId, motivo, origem, agora, originalPayload)` gera uma ocorrência com `analysisId = null`, `messageId = null`, `deadlineAt = null`, `chaveKafka = errorId` e `originalPayload` integral (emitida via `analise.estado` nos filtros ou gravada diretamente por `COMP06`).
+- **Falha definitiva:** `registarFalhaDefinitiva(...)` com `terminal = true` marca apenas a análise afetada como `Falhada` (via `COMP06`), sem afetar outras análises (cenário T08).
 
 ---
 
@@ -112,9 +89,12 @@ Segue exatamente as secções 5.2 e 5.3 do documento M3:
     "topic": "analise.resultados-classificados",
     "partition": 0,
     "offset": 42
-  }
+  },
+  "originalPayload": "{...conteúdo exato da mensagem recebida...}"
 }
 ```
+
+- **Payload original (`originalPayload`):** incluído opcionalmente (`@JsonInclude(NON_NULL)`) em todos os ramos de rejeição (envelope danificado, sequência inválida, contrato inválido, prazo expirado e falha técnica), preservando a representação recebida sem truncagem (tópicos `analise.estado` e `analise.rejeitados` configurados com `KAFKA_EVENTO_MAX_BYTES = 64 MiB` e compressão `gzip`).
 
 - **Chave Kafka:** `analysisId` quando legível; `errorId` quando o envelope estiver danificado.
 - **Publicador recuperável:** `PublicadorRejeitados` lê `ocorrencias_pendentes` com `estado_publicacao = 'PENDENTE'`, publica em `analise.rejeitados` (`synchronous=true`) e só marca `PUBLICADA` após confirmação. Em runtime, `RotaPublicacaoRejeitados.criarParaKafkaComTimer(brokers, repo)` ativa automaticamente a rota periódica `timer:outbox-rejeitados` (`ROUTE_ID_TIMER`) para retomar e publicar pendentes no arranque e em cada ciclo.

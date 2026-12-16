@@ -105,8 +105,10 @@ automaticamente pelos testes de B2.
 | PesquisaOutubroB2Test | 2 |
 | Total B2 | 24 |
 
-Regressão global: 121 testes contabilizados,
-116 aprovados, 5 ignorados, 0 falhas e 0 erros.
+Regressão no marco individual de B2 (11/12/2026): 121 testes contabilizados,
+116 aprovados, 5 ignorados, 0 falhas e 0 erros. Para a regressão global final
+do projeto (**182 testes**, 181 a passar, 0 falhas, 0 erros, 1 ignorado), ver
+[`docs/evidencias/matriz-evidencia-m3.md`](../matriz-evidencia-m3.md).
 
 O teste Kafka de B2 foi aprovado separadamente.
 
@@ -135,6 +137,7 @@ Teste de outubro:
 
 ## Estado
 
-Implementação e validação técnica concluídas.
-Pendente a confirmação da integração e receção
-dos cenários de outubro pelo responsável de B3/B4.
+Concluído e integrado. A integração ponta a ponta e a receção dos cenários de
+outubro (`RT01` e `RT03`) foram confirmadas por `B3`, `B4` e `COMP06`
+(ver [`docs/evidencias/b3-b4/README.md`](../b3-b4/README.md) e
+[`docs/evidencias/matriz-evidencia-m3.md`](../matriz-evidencia-m3.md)).

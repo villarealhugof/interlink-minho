@@ -1,26 +1,26 @@
 # Evidências de Integração — InterLink Minho (M3)
 
 > Coordenação: Bernardo (`COMP06` — Tarefa 33)  
-> Guião de referência: [`docs/integracao.md`](../integracao.md) e Secção 4.8 de `docs/referencias/InterLink_Minho_M3_Desafios_1_a_5.docx`
+> Referência: Secção 4.8 de `docs/referencias/InterLink_Minho_M3_Desafios_1_a_5.docx` e [`docs/plano.md`](../plano.md)
 
-## Metadados da Execução Atual (Ambiente Docker Limpo — `2026-12-13`)
+## Metadados da Execução Atual (Ambiente Docker Isolado `compose.test.yaml` — `2026-12-16`)
 
-- **Data / Hora (UTC):** `2026-12-13`
-- **Branch / Base de código:** `feat/comp06-ajustes-outbox-ordem` (sobre `main` no commit `581f0d4`)
+- **Data / Hora (UTC):** `2026-12-16`
+- **Branch / Base de código:** `main` (sobre `780ec71`, com desacoplamento `ControloFiltroKafka`, `analise.estado`, `consumos_b1`–`consumos_b4` e `compose.auditoria.yaml`)
 - **Versão do contrato (`schemaVersion`):** `1.0`
 - **Versão da oferta (`ofertaVersion`):** `TUB-2026-v1` (`dados/amostra.json`, `exemplos/186-16/`) e `TUB-2026-v1-amostra-20261019` (`dados/amostra_2026-10-19.json`)
 - **Versão dos critérios (`criteriosVersion`):** `1.0` (`dados/criterios.json`, `CRITERIOS-1.0`)
 - **Captura Realtime (Incremento 2):** `dados/realtime/trip_updates (2).pb` (`header.timestamp = 2026-10-19T16:27:08Z`, `17:27:08` WEST, `REPRODUCAO_CAPTURA_REAL_2026-10-19`)
-- **Infraestrutura verificada:** Docker Compose limpo (`docker compose down -v && docker compose up -d postgres kafka topicos` → `postgres:17` em `localhost:5432`, `apache/kafka:3.9.1` em `localhost:9092` com os 6 tópicos `analise.*`)
-- **Resultado da regressão Maven (`mvn test`, JDK 21):** **133 testes (132 ativos a passar, 0 falhas, 0 erros, 1 ignorado por flag explícita em `IntegracaoKafkaB2Test`)**
+- **Infraestrutura verificada:** `compose.test.yaml` isolado (`postgres:17` `interlink_test` em `localhost:5433`, `apache/kafka:3.9.1` em `localhost:9094` com os 7 tópicos `analise.*` × 3 partições + 2 tópicos de auditoria; produção em `compose.yaml` intocada via `ProtecaoBaseDados`)
+- **Resultado da regressão Maven (`compose.test.yaml`, JDK 21):** **182 testes executados (181 ativos a passar, 0 falhas, 0 erros, 1 ignorado — `EnsaioRnfTest#cargaSustentada`, executável via `compose.rnf.yaml`)**
 
 ---
 
-## Incremento 1 — Cenários `T01–T08` e Recuperação (`docs/integracao.md`)
+## Incremento 1 — Cenários `T01–T08` e Recuperação
 
 | Cenário | Descrição | Resultado Esperado | Resultado Observado | Estado |
 |---|---|---|---|---|
-| **T01** | Fluxo completo `COMP01 → B1 → B2 → B3 → B4 → COMP06` sobre Kafka 3.9.1 e PostgreSQL 17 | Estado `Concluída` (`ultima_sequencia = 5`), 1 resultado em `resultados_analise`, direta às `08:28:12`, via `275` às `08:46:00` (`900 s`, `VIAVEL`, `esperaProlongada=false`) | Confirmado em `IntegracaoPipelineCompletaB3B4Test` (memória + Kafka/Postgres) e `IntegracaoPostgresKafkaTest` | **Passou** *(aguarda ligação do contrato em `COMP01`/`B1` para execução final em grupo)* |
+| **T01** | Fluxo completo `COMP01 → B1 → B2 → B3 → B4 → COMP06` sobre Kafka 3.9.1 e PostgreSQL 17 | Estado `Concluída` (`ultima_sequencia = 5`), 1 resultado em `resultados_analise`, direta às `08:28:12`, via `275` às `08:46:00` (`900 s`, `VIAVEL`, `esperaProlongada=false`) | Confirmado em `IntegracaoPipelineCompletaB3B4Test` (memória + Kafka/Postgres) e `IntegracaoPostgresKafkaTest` | **Passou** |
 | **T02** | Reentrega de `MSG02` (mesmo `messageId`) em `B2` | Reconhecida como duplicada sem efeitos adicionais nem republicação | Confirmado em `RotaPesquisaB2Test` e `ContratoEstadoPipelineTest` | **Passou** |
 | **T03** | Reentrega de `MSG05` após conclusão (mesmo depois de `deadlineAt`) | 1 único resultado em `resultados_analise`; estado `Concluída` preservado; 0 rejeições | Confirmado em PostgreSQL 17 (`IntegracaoPostgresKafkaTest`) e `PersistenciaComp06Test` | **Passou** |
 | **T04** | Atraso dentro do prazo global (`agora <= deadlineAt`) | Análise prossegue normalmente | Confirmado em `ContratoEstadoPipelineTest` | **Passou** |
@@ -47,4 +47,4 @@
 - `B1` (Pedro): [`docs/evidencias/b1/`](b1/)
 - `B2` (Miguel): [`docs/evidencias/b2/README.md`](b2/README.md)
 - `B3/B4` (Hugo): [`docs/evidencias/b3-b4/README.md`](b3-b4/README.md)
-- **Fecho final com o grupo:** assim que `COMP01` (Simão) e `RotaSelecaoB1` (Pedro) ligarem `ContratoEstadoPipeline` e o entrypoint/interface final estiverem em `main`, repetir a demonstração integrada em Docker limpo e registar aqui os `analysisId` finais da apresentação.
+- **Matriz de Evidência M3 (Reactive Manifesto + Recombinação):** [`docs/evidencias/matriz-evidencia-m3.md`](matriz-evidencia-m3.md)

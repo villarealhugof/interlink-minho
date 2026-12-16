@@ -43,4 +43,4 @@ Data de validação: `2026-12-13`
 
 Evidências geradas nesta pasta:
 - `01_testes_b3_b4_e_realtime.txt` — execução das suites `AvaliacaoEClassificacaoTest`, `RotasCamelB3B4Test`, `ReavaliacaoRealtimeTest` e `IntegracaoPipelineCompletaB3B4Test` com Kafka 3.9.1 e PostgreSQL 17 ativos.
-- `02_regressao_completa_postgres_kafka.txt` — regressão global do projeto com PostgreSQL 17 e Kafka 3.9.1 ativos (129 testes ativos, 0 falhas).
+- `02_regressao_completa_postgres_kafka.txt` — regressão global no marco intermédio de `B3`/`B4` (129 testes ativos, 0 falhas). Para a regressão global final do projeto (**182 testes**, 181 a passar, 0 falhas, 0 erros, 1 ignorado), ver [`docs/evidencias/matriz-evidencia-m3.md`](../matriz-evidencia-m3.md).

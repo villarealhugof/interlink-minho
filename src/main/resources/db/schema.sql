@@ -2,7 +2,7 @@
 -- Alinhado com as secções 4.4, 4.7, 5.2, 5.4 e 5.5 do documento M3 (Desafios 1 a 5)
 -- e com o Incremento 2 (GTFS Realtime — RF14 e RF15).
 
--- 1. Estado global das análises (COMP01 cria em 'Pendente'; B1-B4 e COMP06 atualizam)
+-- 1. Estado global das análises (COMP01 cria em 'Pendente'; COMP06 aplica eventos Kafka de B1-B4 e persiste o resultado)
 CREATE TABLE IF NOT EXISTS analises (
     analysis_id             TEXT PRIMARY KEY,
     estado                  TEXT NOT NULL CHECK (estado IN (
@@ -150,3 +150,43 @@ CREATE INDEX IF NOT EXISTS idx_resultados_realtime_analysis_id
 
 CREATE INDEX IF NOT EXISTS idx_resultados_realtime_viagens
     ON resultados_realtime (trip_chegada_id, trip_partida_id, instante_captura);
+
+-- Cada filtro escreve apenas a sua tabela. Sem dependência da linha de analises.
+CREATE TABLE IF NOT EXISTS consumos_b1 (
+    analysis_id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL UNIQUE,
+    consumido_em TIMESTAMPTZ NOT NULL,
+    sucesso BOOLEAN NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consumos_b2 (
+    analysis_id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL UNIQUE,
+    consumido_em TIMESTAMPTZ NOT NULL,
+    sucesso BOOLEAN NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consumos_b3 (
+    analysis_id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL UNIQUE,
+    consumido_em TIMESTAMPTZ NOT NULL,
+    sucesso BOOLEAN NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consumos_b4 (
+    analysis_id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL UNIQUE,
+    consumido_em TIMESTAMPTZ NOT NULL,
+    sucesso BOOLEAN NOT NULL
+);
+
+-- Migração idempotente de consumos anteriores à separação por filtro.
+INSERT INTO consumos_b1 (analysis_id, message_id, consumido_em, sucesso)
+SELECT analysis_id, message_id, consumido_em, TRUE FROM consumos_mensagens WHERE component_id = 'COMP02'
+ON CONFLICT DO NOTHING;
+INSERT INTO consumos_b2 (analysis_id, message_id, consumido_em, sucesso)
+SELECT analysis_id, message_id, consumido_em, TRUE FROM consumos_mensagens WHERE component_id = 'COMP03'
+ON CONFLICT DO NOTHING;
+INSERT INTO consumos_b3 (analysis_id, message_id, consumido_em, sucesso)
+SELECT analysis_id, message_id, consumido_em, TRUE FROM consumos_mensagens WHERE component_id = 'COMP04'
+ON CONFLICT DO NOTHING;
+INSERT INTO consumos_b4 (analysis_id, message_id, consumido_em, sucesso)
+SELECT analysis_id, message_id, consumido_em, TRUE FROM consumos_mensagens WHERE component_id = 'COMP05'
+ON CONFLICT DO NOTHING;

@@ -92,6 +92,7 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                     diagnostico_rejeitados,
                     ocorrencias_pendentes,
                     resultados_analise,
+                    consumos_b1, consumos_b2, consumos_b3, consumos_b4,
                     consumos_mensagens,
                     analises
                 RESTART IDENTITY CASCADE
@@ -181,7 +182,7 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                         mensagem.deadlineAt(),
                         origem,
                         agora
-                );
+                ).comMensagemOriginal(paraJsonSeguro(mensagem));
                 inserirOcorrenciaPendenteInterno(conn, ocorrencia, agora);
                 EstadoAnalise estado = obterAnaliseInterno(conn, analysisId, false)
                         .map(RegistoAnalise::estado)
@@ -219,7 +220,7 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                         deadline,
                         origem,
                         agora
-                );
+                ).comMensagemOriginal(paraJsonSeguro(mensagem));
                 if (analiseOpt.isPresent()) {
                     atualizarEstadoTerminalInterno(conn, analysisId, EstadoAnalise.EXPIRADA, agora);
                 }
@@ -327,11 +328,28 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
             boolean marcarAnaliseFalhada,
             Instant agora
     ) {
+        return registarFalhaDefinitiva(componentId, analysisId, messageId, code, reason,
+                deadlineAt, origem, marcarAnaliseFalhada, agora, null);
+    }
+
+    @Override
+    public OcorrenciaRejeicao registarFalhaDefinitiva(
+            String componentId,
+            String analysisId,
+            String messageId,
+            String code,
+            String reason,
+            Instant deadlineAt,
+            OrigemMensagem origem,
+            boolean marcarAnaliseFalhada,
+            Instant agora,
+            String originalPayload
+    ) {
         Objects.requireNonNull(agora, "agora é obrigatório");
         return executarEmTransacao(conn -> {
             OcorrenciaRejeicao ocorrencia = criarOcorrencia(
                     componentId, analysisId, messageId, code, reason, deadlineAt, origem, agora
-            );
+            ).comMensagemOriginal(originalPayload);
             if (marcarAnaliseFalhada && analysisId != null && !analysisId.isBlank()) {
                 Optional<RegistoAnalise> analiseOpt = obterAnaliseInterno(conn, analysisId, true);
                 if (analiseOpt.isPresent() && !analiseOpt.get().estado().isTerminal()) {
@@ -350,6 +368,17 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     ) {
+        return registarEnvelopeDanificado(componentId, reason, origem, agora, null);
+    }
+
+    @Override
+    public OcorrenciaRejeicao registarEnvelopeDanificado(
+            String componentId,
+            String reason,
+            OrigemMensagem origem,
+            Instant agora,
+            String originalPayload
+    ) {
         Objects.requireNonNull(agora, "agora é obrigatório");
         return executarEmTransacao(conn -> {
             OcorrenciaRejeicao ocorrencia = criarOcorrencia(
@@ -361,7 +390,7 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                     null,
                     origem,
                     agora
-            );
+            ).comMensagemOriginal(originalPayload);
             inserirOcorrenciaPendenteInterno(conn, ocorrencia, agora);
             return ocorrencia;
         });
@@ -373,6 +402,12 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     ) {
+        return processarMsg05Transacional(msg05, origem, agora, paraJsonSeguro(msg05));
+    }
+
+    @Override
+    public ResultadoPersistenciaComp06 processarMsg05Transacional(
+            EnvelopeMensagem msg05, OrigemMensagem origem, Instant agora, String original) {
         Objects.requireNonNull(msg05, "msg05 é obrigatória");
         Objects.requireNonNull(origem, "origem é obrigatória");
         Objects.requireNonNull(agora, "agora é obrigatório");
@@ -465,7 +500,7 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
                         deadline,
                         origem,
                         agora
-                );
+                ).comMensagemOriginal(original);
                 atualizarEstadoTerminalInterno(conn, analysisId, EstadoAnalise.EXPIRADA, agora);
                 inserirOcorrenciaPendenteInterno(conn, ocorrencia, agora);
                 return new ResultadoPersistenciaComp06(
@@ -1054,6 +1089,40 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
         }
     }
 
+    /** Uma entrega repetida não cria outra ocorrência nem faz recuar uma análise. */
+    public void aplicarEvento(EventoFiltro evento) {
+        executarEmTransacao(conn -> {
+            var etapa = evento.etapa();
+            var erro = evento.erro();
+            if (erro != null) {
+                if (evento.terminal() && evento.analysisId() != null) {
+                    var estado = OcorrenciaRejeicao.CODIGO_PRAZO_EXPIRADO.equals(erro.code())
+                            ? EstadoAnalise.EXPIRADA : EstadoAnalise.FALHADA;
+                    atualizarEstadoTerminalInterno(conn, evento.analysisId(), estado, evento.instante());
+                }
+                inserirOcorrenciaPendenteInterno(conn, erro, evento.instante());
+            } else {
+                String sql = """
+                        UPDATE analises
+                           SET estado = ?, ultima_etapa_concluida = ?, ultima_sequencia = ?,
+                               atualizado_em = GREATEST(atualizado_em, ?)
+                         WHERE analysis_id = ? AND ultima_sequencia < ?
+                           AND estado NOT IN ('Concluída', 'Falhada', 'Expirada')
+                        """;
+                try (var ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, etapa.estadoAposConclusao().valor());
+                    ps.setString(2, etapa.componentId());
+                    ps.setInt(3, etapa.sequenceSaida());
+                    setInstant(ps, 4, evento.instante());
+                    ps.setString(5, evento.analysisId());
+                    ps.setInt(6, etapa.sequenceSaida());
+                    ps.executeUpdate();
+                }
+            }
+            return null;
+        });
+    }
+
     private void atualizarEstadoTerminalInterno(
             Connection conn,
             String analysisId,
@@ -1250,6 +1319,14 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
     private static Integer getIntegerOpcional(ResultSet rs, String col) throws SQLException {
         int v = rs.getInt(col);
         return rs.wasNull() ? null : v;
+    }
+
+    private static String paraJsonSeguro(Object obj) {
+        try {
+            return MAPPER.writeValueAsString(obj);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static Boolean getBooleanOpcional(ResultSet rs, String col) throws SQLException {

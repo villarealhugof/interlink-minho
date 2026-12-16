@@ -1,9 +1,14 @@
 package pt.interlink.rejeitados;
 
+import org.apache.camel.CamelContext;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.apache.camel.support.LifecycleStrategySupport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import pt.interlink.persistencia.ContratoEstadoPipeline;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 
 import java.time.Clock;
 import java.util.Objects;
@@ -24,6 +29,7 @@ import java.util.Objects;
  */
 public class RotaPublicacaoRejeitados extends RouteBuilder {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RotaPublicacaoRejeitados.class);
     public static final String ROUTE_ID = "rota-rejeitados-publicacao";
     public static final String ROUTE_ID_TIMER = "rota-rejeitados-outbox-timer";
     public static final String URI_ENVIO_DIRETO = "direct:enviar-rejeitado";
@@ -89,7 +95,10 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
     /** Cria a rota de envio sob demanda ligada diretamente ao tópico Kafka {@code analise.rejeitados}. */
     public static RotaPublicacaoRejeitados criarParaKafka(String brokers) {
         validarBrokers(brokers);
-        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true&maxRequestSize=10485760";
+        String topico = ConfiguracaoPipeline.topicoSaida(TOPICO_SAIDA);
+        String saida = "kafka:" + topico + "?brokers=" + brokers
+                + "&synchronous=true&maxRequestSize=" + ConfiguracaoPipeline.limiteEventos()
+                + "&compressionCodec=gzip&bufferMemorySize=" + ConfiguracaoPipeline.limiteEventos();
         return new RotaPublicacaoRejeitados(URI_ENVIO_DIRETO, saida);
     }
 
@@ -101,7 +110,7 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
             String brokers,
             ContratoEstadoPipeline repositorio
     ) {
-        return criarParaKafkaComTimer(brokers, repositorio, PERIODO_PADRAO_MS, Clock.systemUTC());
+        return criarParaKafkaComTimer(brokers, repositorio, ConfiguracaoPipeline.outboxPeriodoMs(), Clock.systemUTC());
     }
 
     /**
@@ -116,7 +125,10 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
     ) {
         validarBrokers(brokers);
         Objects.requireNonNull(repositorio, "repositorio é obrigatório para ativar a rota timer");
-        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true&maxRequestSize=10485760";
+        String topico = ConfiguracaoPipeline.topicoSaida(TOPICO_SAIDA);
+        String saida = "kafka:" + topico + "?brokers=" + brokers
+                + "&synchronous=true&maxRequestSize=" + ConfiguracaoPipeline.limiteEventos()
+                + "&compressionCodec=gzip&bufferMemorySize=" + ConfiguracaoPipeline.limiteEventos();
         return new RotaPublicacaoRejeitados(
                 URI_ENVIO_DIRETO,
                 saida,
@@ -149,6 +161,16 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
 
         if (repositorio != null) {
             ProducerTemplate producer = getContext().createProducerTemplate();
+            getContext().addLifecycleStrategy(new LifecycleStrategySupport() {
+                @Override
+                public void onContextStopping(CamelContext context) {
+                    try {
+                        producer.close();
+                    } catch (Exception ignored) {
+                        // Encerramento limpo
+                    }
+                }
+            });
             PublicadorRejeitados publicador = new PublicadorRejeitados(
                     repositorio,
                     PublicadorRejeitados.enviadorCamel(producer, uriEntrada),
@@ -160,6 +182,10 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
                     .routeId(ROUTE_ID_TIMER)
                     .process(exchange -> {
                         int publicadas = publicador.publicarPendentes();
+                        if (publicadas > 0) {
+                            LOG.info("[OUTBOX] replica={} evento=CICLO_OUTBOX publicadas={}",
+                                    ConfiguracaoPipeline.identificadorReplica(), publicadas);
+                        }
                         exchange.getMessage().setHeader("ocorrenciasPublicadas", publicadas);
                     });
         }

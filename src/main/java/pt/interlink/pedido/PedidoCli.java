@@ -171,7 +171,7 @@ public final class PedidoCli {
 
         System.err.println(
                 "MSG01 publicada em "
-                        + RotaSubmissaoPedido.TOPICO_SAIDA
+                        + pt.interlink.suporte.ConfiguracaoPipeline.topicoSaida(RotaSubmissaoPedido.TOPICO_SAIDA)
         );
 
         System.err.println(

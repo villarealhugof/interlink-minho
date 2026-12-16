@@ -172,7 +172,12 @@ public class ClassificadorTransbordosB4 {
     private ObjectNode classificarTransbordo(JsonNode transbordoEntrada, Optional<CriterioAvaliacao> criterioOpt) {
         ObjectNode classificado = transbordoEntrada.deepCopy();
 
-        int tempoDisponivelSeg = transbordoEntrada.path("tempoDisponivelSeg").asInt();
+        JsonNode tempoDisponivelNo = transbordoEntrada.path("tempoDisponivelSeg");
+        if (!tempoDisponivelNo.isNumber()) {
+            throw new IllegalArgumentException(
+                    "Campo obrigatório 'tempoDisponivelSeg' ausente ou não numérico na MSG04.");
+        }
+        int tempoDisponivelSeg = tempoDisponivelNo.asInt();
         boolean percursoVerificavel = transbordoEntrada.path("percursoVerificavel").asBoolean(false);
         JsonNode tempoMinimoNo = transbordoEntrada.path("tempoMinimoSeg");
         JsonNode tempoPedonalNo = transbordoEntrada.path("tempoPedonalSeg");

@@ -53,6 +53,13 @@
             <version>42.7.8</version>
         </dependency>
 
+        <!-- Pool de ligações JDBC (suporte a carga concorrente e múltiplas réplicas) -->
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>6.2.1</version>
+        </dependency>
+
         <!-- Descodificação GTFS Realtime (Tarefa 05) -->
         <dependency>
             <groupId>org.mobilitydata</groupId>

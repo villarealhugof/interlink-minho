@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +30,7 @@ import java.util.concurrent.Executors;
  */
 public final class ServidorWebInterlink implements AutoCloseable {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ServidorWebInterlink.class);
     private final java.util.concurrent.Semaphore comparacao = new java.util.concurrent.Semaphore(1);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -209,6 +212,7 @@ public final class ServidorWebInterlink implements AutoCloseable {
         } catch (IllegalArgumentException e) {
             responderErro(exchange, 400, e.getMessage());
         } catch (Exception e) {
+            LOG.error("[WEB] Erro interno em {} {}: {}", metodo, caminho, e.getMessage(), e);
             responderErro(exchange, 500, "Erro interno no servidor: " + e.getMessage());
         }
     }

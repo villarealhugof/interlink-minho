@@ -63,7 +63,12 @@ public class ClassificadorRealtimeB4 {
                 || criterioOpt.isEmpty()
                 || (avaliacaoRealtime.path("lacunasDados").isArray() && !avaliacaoRealtime.path("lacunasDados").isEmpty());
 
-        int tempoPlaneadoSeg = avaliacaoRealtime.path("tempoPlaneadoSeg").asInt();
+        JsonNode tempoPlaneadoNo = avaliacaoRealtime.path("tempoPlaneadoSeg");
+        if (!tempoPlaneadoNo.isNumber()) {
+            throw new IllegalArgumentException(
+                    "Campo obrigatório 'tempoPlaneadoSeg' ausente ou não numérico na avaliação Realtime.");
+        }
+        int tempoPlaneadoSeg = tempoPlaneadoNo.asInt();
         boolean dadosOperacionaisSuficientes = avaliacaoRealtime.path("dadosOperacionaisSuficientes").asBoolean(false);
         String instanteCaptura = avaliacaoRealtime.path("instanteCaptura").asText();
 
@@ -91,7 +96,12 @@ public class ClassificadorRealtimeB4 {
             return saida;
         }
 
-        int tempoPrevistoSeg = avaliacaoRealtime.path("tempoPrevistoSeg").asInt();
+        JsonNode tempoPrevistoNo = avaliacaoRealtime.path("tempoPrevistoSeg");
+        if (!tempoPrevistoNo.isNumber()) {
+            throw new IllegalArgumentException(
+                    "Campo 'tempoPrevistoSeg' deve ser numérico quando dadosOperacionaisSuficientes é true.");
+        }
+        int tempoPrevistoSeg = tempoPrevistoNo.asInt();
         ResultadoSimples previsto = classificarIntervalo(
                 tempoPrevistoSeg, lacunasBase, tempoMinimoNo, tempoPedonalNo, criterioOpt
         );
@@ -101,6 +111,17 @@ public class ClassificadorRealtimeB4 {
             saida.put("esperaProlongadaPrevista", previsto.esperaProlongada());
         } else {
             saida.putNull("esperaProlongadaPrevista");
+        }
+
+        if (lacunasBase) {
+            List<String> lacunas = extrairTextos(avaliacaoRealtime.path("lacunasDados"));
+            String detalheLacunas = lacunas.isEmpty() ? "DADOS_BASE_INCOMPLETOS" : String.join(", ", lacunas);
+            saida.put("justificacaoComparativa", String.format(
+                    "Planeado: %d s (%s). Previsto na captura %s: %d s (%s — avaliação impossível devido a lacunas nos dados base: %s).",
+                    tempoPlaneadoSeg, planeado.classificacao(), instanteCaptura, tempoPrevistoSeg,
+                    previsto.classificacao(), detalheLacunas
+            ));
+            return saida;
         }
 
         int tempoMinimoSeg = tempoMinimoNo.isNumber() ? tempoMinimoNo.asInt() : 0;

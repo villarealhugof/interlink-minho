@@ -25,7 +25,15 @@ public final class TempoGtfs {
         if (horarioGtfs == null || horarioGtfs.isBlank()) {
             throw new IllegalArgumentException("Horário GTFS ausente ou vazio.");
         }
-        String[] partes = horarioGtfs.trim().split(":");
+        // Caminho frequente em B1 e B2. Evita alocar três substrings por horário GTFS.
+        if (horarioGtfs.length() == 8 && horarioGtfs.charAt(2) == ':' && horarioGtfs.charAt(5) == ':') {
+            int horas = par(horarioGtfs, 0);
+            int minutos = par(horarioGtfs, 3);
+            int segundos = par(horarioGtfs, 6);
+            if (horas >= 0 && minutos >= 0 && minutos < 60 && segundos >= 0 && segundos < 60)
+                return horas * 3600 + minutos * 60 + segundos;
+        }
+        String[] partes = horarioGtfs.trim().split(":", -1);
         if (partes.length != 3) {
             throw new IllegalArgumentException("Horário GTFS inválido (esperado HH:MM:SS): " + horarioGtfs);
         }
@@ -45,7 +53,14 @@ public final class TempoGtfs {
             throw new IllegalArgumentException("Valores fora dos limites no horário GTFS: " + horarioGtfs);
         }
 
-        return horas * 3600 + minutos * 60 + segundos;
+        long total = horas * 3600L + minutos * 60 + segundos;
+        if (total > Integer.MAX_VALUE) throw new IllegalArgumentException("Horário GTFS demasiado grande");
+        return (int) total;
+    }
+
+    private static int par(String texto, int i) {
+        int a = texto.charAt(i) - '0', b = texto.charAt(i + 1) - '0';
+        return a >= 0 && a <= 9 && b >= 0 && b <= 9 ? a * 10 + b : -1;
     }
 
     /**

@@ -17,7 +17,17 @@ import java.util.Optional;
  * de rejeições ({@code analise.rejeitados}) disponibilizado por COMP06 aos restantes
  * componentes da Pipeline B (COMP01 e B1–B4).
  */
-public interface ContratoEstadoPipeline {
+public interface ContratoEstadoPipeline extends ControloFiltro {
+
+    @Override
+    default ResultadoValidacaoEtapa verificarEntradaEtapa(EtapaPipeline etapa, EnvelopeMensagem mensagem,
+            OrigemMensagem origem, Instant agora, String original) {
+        ResultadoValidacaoEtapa resultado = verificarEntradaEtapa(etapa, mensagem, origem, agora);
+        if (resultado.deveProcessar() && obterAnalise(mensagem.analysisId()).isEmpty()) {
+            throw new IllegalStateException("A análise ainda não foi registada: " + mensagem.analysisId());
+        }
+        return resultado;
+    }
 
     /**
      * Regista o pedido inicial submetido por COMP01 no estado {@code Pendente}.
@@ -66,6 +76,23 @@ public interface ContratoEstadoPipeline {
             Instant agora
     );
 
+    /** Sobrecarga que anexa a mensagem original rejeitada (Secção 4 do guião M3). */
+    default OcorrenciaRejeicao registarFalhaDefinitiva(
+            String componentId,
+            String analysisId,
+            String messageId,
+            String code,
+            String reason,
+            Instant deadlineAt,
+            OrigemMensagem origem,
+            boolean marcarAnaliseFalhada,
+            Instant agora,
+            String originalPayload
+    ) {
+        return registarFalhaDefinitiva(componentId, analysisId, messageId, code, reason,
+                deadlineAt, origem, marcarAnaliseFalhada, agora);
+    }
+
     /**
      * Regista uma ocorrência pendente para um envelope danificado ou ilegível,
      * usando {@code errorId} como chave Kafka (secção 5.2 do documento M3).
@@ -76,6 +103,17 @@ public interface ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     );
+
+    /** Sobrecarga que anexa a mensagem bruta danificada (Secção 4 do guião M3). */
+    default OcorrenciaRejeicao registarEnvelopeDanificado(
+            String componentId,
+            String reason,
+            OrigemMensagem origem,
+            Instant agora,
+            String originalPayload
+    ) {
+        return registarEnvelopeDanificado(componentId, reason, origem, agora);
+    }
 
     /**
      * Executa, em transação única, a validação de estado e {@code deadlineAt} e a persistência
@@ -93,6 +131,11 @@ public interface ContratoEstadoPipeline {
             OrigemMensagem origem,
             Instant agora
     );
+
+    default ResultadoPersistenciaComp06 processarMsg05Transacional(EnvelopeMensagem mensagem,
+            OrigemMensagem origem, Instant agora, String original) {
+        return processarMsg05Transacional(mensagem, origem, agora);
+    }
 
     /**
      * Persiste uma reavaliação operacional do Incremento 2 (GTFS Realtime — RF14 e RF15)

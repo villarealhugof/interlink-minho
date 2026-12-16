@@ -7,16 +7,19 @@ import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
 import org.apache.camel.component.kafka.consumer.KafkaManualCommit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import pt.interlink.mensagens.EnvelopeMensagem;
 import pt.interlink.mensagens.MensagemJson;
-import pt.interlink.persistencia.ContratoEstadoPipeline;
+import pt.interlink.persistencia.ControloFiltro;
 import pt.interlink.persistencia.EtapaPipeline;
 import pt.interlink.persistencia.ResultadoValidacaoEtapa;
 import pt.interlink.rejeitados.OcorrenciaRejeicao;
 import pt.interlink.rejeitados.OrigemMensagem;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 
 /**
  * Rota Apache Camel do componente COMP03 / B2.
@@ -25,6 +28,8 @@ import pt.interlink.rejeitados.OrigemMensagem;
  * como chave Kafka.
  */
 public class RotaPesquisaB2 extends RouteBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RotaPesquisaB2.class);
 
     public static final String ROUTE_ID =
             "rota-comp03-b2-pesquisa";
@@ -47,18 +52,24 @@ public class RotaPesquisaB2 extends RouteBuilder {
     private static final String PROP_COMMIT =
             "b2.commitKafka";
 
+    private static final String PROP_INICIO_NS =
+            "b2.inicioNs";
+
+    private static final String PROP_PARTICAO =
+            "b2.particao";
+
     private final String uriEntrada;
     private final String uriSaida;
 
     private final PesquisadorAlternativasB2 pesquisador;
-    private final ContratoEstadoPipeline repositorio;
+    private final ControloFiltro repositorio;
     private final Clock clock;
 
     public RotaPesquisaB2(
             String uriEntrada,
             String uriSaida,
             PesquisadorAlternativasB2 pesquisador,
-            ContratoEstadoPipeline repositorio,
+            ControloFiltro repositorio,
             Clock clock) {
 
         this.uriEntrada = Objects.requireNonNull(uriEntrada);
@@ -74,7 +85,7 @@ public class RotaPesquisaB2 extends RouteBuilder {
     public static RotaPesquisaB2 criarParaKafka(
             String brokers,
             PesquisadorAlternativasB2 pesquisador,
-            ContratoEstadoPipeline repositorio) {
+            ControloFiltro repositorio) {
 
         if (brokers == null || brokers.isBlank()) {
 
@@ -82,19 +93,24 @@ public class RotaPesquisaB2 extends RouteBuilder {
                     "Endereço Kafka obrigatório.");
         }
 
-        String entrada = "kafka:" + TOPICO_ENTRADA
+        String topicoIn = ConfiguracaoPipeline.topicoEntrada(TOPICO_ENTRADA);
+        String topicoOut = ConfiguracaoPipeline.topicoSaida(TOPICO_SAIDA);
+        String grupo = ConfiguracaoPipeline.groupId(GRUPO_CONSUMIDOR);
+        int maxBytes = ConfiguracaoPipeline.kafkaMaxRequestBytes();
+
+        String entrada = "kafka:" + topicoIn
                 + "?brokers=" + brokers
-                + "&groupId=" + GRUPO_CONSUMIDOR
+                + "&groupId=" + grupo
                 + "&autoOffsetReset=earliest"
                 + "&autoCommitEnable=false"
                 + "&allowManualCommit=true"
                 + "&breakOnFirstError=true"
-                + "&maxPartitionFetchBytes=10485760";
+                + "&maxPartitionFetchBytes=" + maxBytes;
 
-        String saida = "kafka:" + TOPICO_SAIDA
+        String saida = "kafka:" + topicoOut
                 + "?brokers=" + brokers
                 + "&synchronous=true"
-                + "&maxRequestSize=10485760"
+                + "&maxRequestSize=" + maxBytes
                 + "&compressionCodec=gzip";
 
         return new RotaPesquisaB2(
@@ -119,6 +135,7 @@ public class RotaPesquisaB2 extends RouteBuilder {
     private void prepararMensagem(Exchange exchange)
             throws Exception {
 
+        exchange.setProperty(PROP_INICIO_NS, System.nanoTime());
         KafkaManualCommit commit = exchange.getMessage()
                 .getHeader(
                         KafkaConstants.MANUAL_COMMIT,
@@ -141,6 +158,8 @@ public class RotaPesquisaB2 extends RouteBuilder {
         Long offset = exchange.getMessage()
                 .getHeader(KafkaConstants.OFFSET, Long.class);
 
+        exchange.setProperty(PROP_PARTICAO, particao);
+
         OrigemMensagem origem = new OrigemMensagem(
                 topico, particao, offset);
 
@@ -148,12 +167,14 @@ public class RotaPesquisaB2 extends RouteBuilder {
                 .getBody(String.class);
 
         if (json == null || json.isBlank()) {
-
+            LOG.warn("[COMP03] replica={} particao={} offset={} evento=ENVELOPE_DANIFICADO motivo=MSG02_VAZIA",
+                    ConfiguracaoPipeline.identificadorReplica(), particao, offset);
             repositorio.registarEnvelopeDanificado(
                     ETAPA.componentId(),
                     "MSG02 vazia ou nula.",
                     origem,
-                    clock.instant());
+                    clock.instant(),
+                    json);
 
             terminarSemPublicar(exchange);
             return;
@@ -166,12 +187,14 @@ public class RotaPesquisaB2 extends RouteBuilder {
             entrada = MensagemJson.ler(json);
 
         } catch (JsonProcessingException e) {
-
+            LOG.warn("[COMP03] replica={} particao={} offset={} evento=ENVELOPE_DANIFICADO motivo={}",
+                    ConfiguracaoPipeline.identificadorReplica(), particao, offset, e.getOriginalMessage());
             repositorio.registarEnvelopeDanificado(
                     ETAPA.componentId(),
                     "MSG02 ilegível: " + e.getOriginalMessage(),
                     origem,
-                    clock.instant());
+                    clock.instant(),
+                    json);
 
             terminarSemPublicar(exchange);
             return;
@@ -183,26 +206,26 @@ public class RotaPesquisaB2 extends RouteBuilder {
                 || entrada.messageId() == null
                 || entrada.messageId().isBlank()
                 || entrada.deadlineAt() == null) {
-
+            LOG.warn("[COMP03] replica={} particao={} offset={} evento=ENVELOPE_DANIFICADO motivo=CAMPOS_OBRIGATORIOS_AUSENTES",
+                    ConfiguracaoPipeline.identificadorReplica(), particao, offset);
             repositorio.registarEnvelopeDanificado(
                     ETAPA.componentId(),
                     "Envelope MSG02 inválido.",
                     origem,
-                    clock.instant());
+                    clock.instant(),
+                    json);
 
             terminarSemPublicar(exchange);
             return;
         }
 
         ResultadoValidacaoEtapa validacao =
-                repositorio.verificarEntradaEtapa(
-                        ETAPA,
-                        entrada,
-                        origem,
-                        clock.instant());
+                repositorio.verificarEntradaEtapa(ETAPA, entrada, origem, clock.instant(), json);
 
         if (!validacao.deveProcessar()) {
-
+            LOG.info("[COMP03] replica={} analysisId={} messageId={} particao={} evento={}",
+                    ConfiguracaoPipeline.identificadorReplica(), entrada.analysisId(), entrada.messageId(),
+                    particao, validacao.decisao());
             if (validacao.decisao()
                     == ResultadoValidacaoEtapa.DecisaoConsumoEtapa
                     .FORA_DE_ORDEM_AGUARDAR) {
@@ -217,12 +240,6 @@ public class RotaPesquisaB2 extends RouteBuilder {
             return;
         }
 
-        if (repositorio.obterAnalise(
-                entrada.analysisId()).isEmpty()) {
-
-            throw new IllegalStateException(
-                    "A análise ainda não foi registada.");
-        }
 
         String msg03;
 
@@ -232,6 +249,8 @@ public class RotaPesquisaB2 extends RouteBuilder {
 
         } catch (IllegalArgumentException e) {
 
+            LOG.warn("[COMP03] replica={} analysisId={} messageId={} evento=REJEITADA_CONTRATO motivo={}",
+                    ConfiguracaoPipeline.identificadorReplica(), entrada.analysisId(), entrada.messageId(), e.getMessage());
             repositorio.registarFalhaDefinitiva(
                     ETAPA.componentId(),
                     entrada.analysisId(),
@@ -241,20 +260,37 @@ public class RotaPesquisaB2 extends RouteBuilder {
                     entrada.deadlineAt(),
                     origem,
                     true,
-                    clock.instant());
+                    clock.instant(),
+                    json);
+
+            terminarSemPublicar(exchange);
+            return;
+        } catch (RuntimeException e) {
+            LOG.error("[COMP03] replica={} analysisId={} messageId={} evento=FALHA_TECNICA motivo={}",
+                    ConfiguracaoPipeline.identificadorReplica(), entrada.analysisId(), entrada.messageId(), e.getMessage());
+            repositorio.registarFalhaDefinitiva(
+                    ETAPA.componentId(),
+                    entrada.analysisId(),
+                    entrada.messageId(),
+                    OcorrenciaRejeicao.CODIGO_FALHA_TECNICA,
+                    "Erro inesperado em B2: " + e.getMessage(),
+                    entrada.deadlineAt(),
+                    origem,
+                    true,
+                    clock.instant(),
+                    json);
 
             terminarSemPublicar(exchange);
             return;
         }
 
         // Revalidar o prazo antes da publicação.
-        validacao = repositorio.verificarEntradaEtapa(
-                ETAPA,
-                entrada,
-                origem,
-                clock.instant());
+        validacao = repositorio.verificarEntradaEtapa(ETAPA, entrada, origem, clock.instant(), json);
 
         if (!validacao.deveProcessar()) {
+            LOG.info("[COMP03] replica={} analysisId={} messageId={} particao={} evento={} fase=PRE_PUBLICACAO",
+                    ConfiguracaoPipeline.identificadorReplica(), entrada.analysisId(), entrada.messageId(),
+                    particao, validacao.decisao());
 
             if (validacao.decisao()
                     == ResultadoValidacaoEtapa.DecisaoConsumoEtapa
@@ -299,6 +335,11 @@ public class RotaPesquisaB2 extends RouteBuilder {
                     "Não foi possível registar a conclusão do B2.");
         }
 
+        Long inicioNs = exchange.getProperty(PROP_INICIO_NS, Long.class);
+        long duracaoMs = inicioNs == null ? -1 : (System.nanoTime() - inicioNs) / 1_000_000L;
+        LOG.info("[COMP03] replica={} analysisId={} messageId={} particao={} duracaoMs={} evento=MSG03_PUBLICADA",
+                ConfiguracaoPipeline.identificadorReplica(), entrada.analysisId(), entrada.messageId(),
+                exchange.getProperty(PROP_PARTICAO), duracaoMs);
         confirmarConsumo(exchange);
     }
 

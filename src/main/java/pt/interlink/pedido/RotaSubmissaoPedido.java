@@ -3,8 +3,11 @@ package pt.interlink.pedido;
 
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.kafka.KafkaConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import pt.interlink.mensagens.EnvelopeMensagem;
 import pt.interlink.mensagens.MensagemJson;
+import pt.interlink.suporte.ConfiguracaoPipeline;
 
 import java.util.Objects;
 
@@ -18,6 +21,8 @@ import java.util.Objects;
  * em memória e execução real através de Kafka.
  */
 public class RotaSubmissaoPedido extends RouteBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RotaSubmissaoPedido.class);
 
     public static final String ROUTE_ID =
             "rota-comp01-submissao";
@@ -59,9 +64,10 @@ public class RotaSubmissaoPedido extends RouteBuilder {
             );
         }
 
-        String saida = "kafka:" + TOPICO_SAIDA
+        String topico = ConfiguracaoPipeline.topicoSaida(TOPICO_SAIDA);
+        String saida = "kafka:" + topico
                 + "?brokers=" + brokers
-                + "&maxRequestSize=10485760";
+                + "&synchronous=true&requestRequiredAcks=all&maxRequestSize=" + ConfiguracaoPipeline.kafkaMaxRequestBytes();
 
         return new RotaSubmissaoPedido(
                 URI_ENTRADA,
@@ -101,10 +107,21 @@ public class RotaSubmissaoPedido extends RouteBuilder {
                             analysisId
                     );
 
+                    exchange.setProperty("comp01.analysisId", analysisId);
+                    exchange.setProperty("comp01.messageId", mensagem.messageId());
+                    exchange.setProperty("comp01.oferta", mensagem.ofertaVersion());
+
                     exchange.getMessage().setBody(
                             MensagemJson.escrever(mensagem)
                     );
                 })
-                .to(uriSaida);
+                .to(uriSaida)
+                .process(exchange -> LOG.info(
+                        "[COMP01] replica={} analysisId={} messageId={} oferta={} evento=MSG01_PUBLICADA",
+                        ConfiguracaoPipeline.identificadorReplica(),
+                        exchange.getProperty("comp01.analysisId", String.class),
+                        exchange.getProperty("comp01.messageId", String.class),
+                        exchange.getProperty("comp01.oferta", String.class)
+                ));
     }
 }

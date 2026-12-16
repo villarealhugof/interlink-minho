@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { ArrowLeftRight, Check, TriangleAlert, Clock } from 'lucide-vue-next';
 import {
   api,
@@ -41,6 +41,7 @@ const ocorrenciasAtivas = ref([]);
 const msg01Enviada = ref(null);
 const historicoRecente = ref([]);
 const carregandoHistorico = ref(false);
+const painelProgressoRef = ref(null);
 
 let timerPolling = null;
 let ultimoEstadoAnunciado = '';
@@ -229,6 +230,9 @@ async function acompanharAnalise(item) {
   if (analiseAtiva.value && !analiseAtiva.value.terminal) {
     iniciarPolling(item.analysisId);
   }
+  await nextTick();
+  painelProgressoRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  emit('anunciar', `A acompanhar a análise de ${formatarPercurso(item.pedido)}.`);
 }
 
 watch(
@@ -399,7 +403,12 @@ onUnmounted(pararPolling);
     </section>
 
     <!-- Painel de progresso (visível apenas quando há uma análise submetida ou em acompanhamento) -->
-    <section v-if="analiseAtiva" class="panel" aria-labelledby="titulo-progresso">
+    <section
+      v-if="analiseAtiva"
+      ref="painelProgressoRef"
+      class="panel scroll-target"
+      aria-labelledby="titulo-progresso"
+    >
       <div class="panel-header">
         <div>
           <h2 id="titulo-progresso">Progresso</h2>
@@ -561,7 +570,11 @@ onUnmounted(pararPolling);
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in historicoRecente" :key="item.analysisId">
+            <tr
+              v-for="item in historicoRecente"
+              :key="item.analysisId"
+              :class="{ 'is-selected-row': analiseAtiva?.analysisId === item.analysisId }"
+            >
               <td>
                 <div class="cell-primary">
                   {{ item.pedido?.origemNome || `Paragem ${item.pedido?.origemId}` }}
@@ -591,9 +604,10 @@ onUnmounted(pararPolling);
                   <button
                     type="button"
                     class="btn btn-secondary btn-sm"
+                    :aria-pressed="analiseAtiva?.analysisId === item.analysisId"
                     @click="acompanharAnalise(item)"
                   >
-                    Acompanhar
+                    {{ analiseAtiva?.analysisId === item.analysisId ? 'Em acompanhamento' : 'Acompanhar' }}
                   </button>
                   <button
                     v-if="item.estadoCodigo === 'CONCLUIDA'"

@@ -321,4 +321,19 @@ class RotasCamelB3B4Test {
             assertEquals(1, repoInvalido.listarOcorrenciasPendentes().size());
         }
     }
+
+    @Test
+    @DisplayName("Serialização compacta em B3/B4 reduz payload Kafka sem alterar estrutura JSON")
+    void serializacaoCompactaEmB3EB4SemQuebrasDeLinha() throws Exception {
+        AvaliadorTransbordosB3 b3 = new AvaliadorTransbordosB3(criterios, geografia);
+        ClassificadorTransbordosB4 b4 = new ClassificadorTransbordosB4(criterios);
+
+        String msg04Compacta = b3.avaliarJson(msg03Json);
+        String msg05Compacta = b4.classificarJson(msg04Compacta);
+
+        assertFalse(msg04Compacta.contains("\n"), "MSG04 serializada por avaliarJson deve ser JSON compacto");
+        assertFalse(msg05Compacta.contains("\n"), "MSG05 serializada por classificarJson deve ser JSON compacto");
+        assertEquals(4, MAPPER.readTree(msg04Compacta).path("sequenceNumber").asInt());
+        assertEquals(5, MAPPER.readTree(msg05Compacta).path("sequenceNumber").asInt());
+    }
 }

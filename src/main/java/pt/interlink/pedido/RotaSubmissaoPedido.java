@@ -60,7 +60,8 @@ public class RotaSubmissaoPedido extends RouteBuilder {
         }
 
         String saida = "kafka:" + TOPICO_SAIDA
-                + "?brokers=" + brokers;
+                + "?brokers=" + brokers
+                + "&maxRequestSize=10485760";
 
         return new RotaSubmissaoPedido(
                 URI_ENTRADA,

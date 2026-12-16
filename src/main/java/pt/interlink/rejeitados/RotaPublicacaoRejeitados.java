@@ -89,7 +89,7 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
     /** Cria a rota de envio sob demanda ligada diretamente ao tópico Kafka {@code analise.rejeitados}. */
     public static RotaPublicacaoRejeitados criarParaKafka(String brokers) {
         validarBrokers(brokers);
-        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true";
+        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true&maxRequestSize=10485760";
         return new RotaPublicacaoRejeitados(URI_ENVIO_DIRETO, saida);
     }
 
@@ -116,7 +116,7 @@ public class RotaPublicacaoRejeitados extends RouteBuilder {
     ) {
         validarBrokers(brokers);
         Objects.requireNonNull(repositorio, "repositorio é obrigatório para ativar a rota timer");
-        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true";
+        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers + "&synchronous=true&maxRequestSize=10485760";
         return new RotaPublicacaoRejeitados(
                 URI_ENVIO_DIRETO,
                 saida,

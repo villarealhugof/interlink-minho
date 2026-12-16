@@ -128,9 +128,14 @@ async function executarSimulacao(tipo) {
     resultadoSimulacao.value = resp;
     await carregarDiagnostico({ silencioso: true });
     emit('diagnostico-atualizado');
-    emit('anunciar', `Simulação ${tipo} concluída.`);
+    emit(
+      'anunciar',
+      tipo === 'DANIFICADO'
+        ? 'Simulação de envelope danificado concluída.'
+        : `Simulação ${tipo} concluída.`
+    );
 
-    if (tipo === 'T05' || tipo === 'T08') {
+    if (tipo === 'T05' || tipo === 'DANIFICADO') {
       agendarAtualizacaoOutbox();
     }
   } catch (e) {
@@ -189,6 +194,7 @@ onUnmounted(limparTimersPosSimulacao);
         <div class="summary-strip">
           <span>Concluídas: <strong>{{ diag?.resumo?.concluidas ?? 0 }}</strong></span>
           <span>Expiradas: <strong>{{ diag?.resumo?.expiradas ?? 0 }}</strong></span>
+          <span>Falhadas: <strong>{{ diag?.resumo?.falhadas ?? 0 }}</strong></span>
           <span>Pendentes na outbox: <strong>{{ listaPendentesOutbox.length }}</strong></span>
         </div>
       </div>
@@ -392,6 +398,7 @@ onUnmounted(limparTimersPosSimulacao);
               <option value="TODOS">Todos os estados</option>
               <option value="CONCLUIDA">Concluída</option>
               <option value="EXPIRADA">Expirada</option>
+              <option value="FALHADA">Falhada</option>
               <option value="PENDENTE">Pendente</option>
               <option value="EM_PROCESSAMENTO">Em processamento</option>
               <option value="A_PERSISTIR">A persistir</option>
@@ -543,9 +550,9 @@ onUnmounted(limparTimersPosSimulacao);
           type="button"
           class="btn btn-secondary"
           :disabled="!!simulando"
-          @click="executarSimulacao('T08')"
+          @click="executarSimulacao('DANIFICADO')"
         >
-          {{ simulando === 'T08' ? 'A executar T08…' : 'Envelope danificado (T08)' }}
+          {{ simulando === 'DANIFICADO' ? 'A simular envelope…' : 'Envelope danificado (Sec. 5.2)' }}
         </button>
       </div>
 

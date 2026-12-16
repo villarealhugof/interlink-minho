@@ -914,6 +914,18 @@ select {
   background: var(--c-surface-subtle);
 }
 
+.data-table tbody tr.is-selected-row {
+  background: var(--c-primary-tint);
+}
+
+.data-table tbody tr.is-selected-row:hover {
+  background: var(--c-primary-tint);
+}
+
+.scroll-target {
+  scroll-margin-top: var(--space-6);
+}
+
 .data-table tbody tr.detail-row:hover {
   background: var(--c-surface-subtle);
 }
@@ -1098,6 +1110,23 @@ select {
   border-radius: var(--radius-panel);
   background: var(--c-surface);
   overflow: hidden;
+}
+
+.alt-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-control);
+}
+
+.alt-pagination-bar strong {
+  color: var(--c-heading);
+  font-weight: 600;
 }
 
 .alt-list-head {

@@ -76,7 +76,8 @@ public class RotaPersistenciaComp06 extends RouteBuilder {
                 + "&autoOffsetReset=earliest"
                 + "&autoCommitEnable=false"
                 + "&allowManualCommit=true"
-                + "&breakOnFirstError=true";
+                + "&breakOnFirstError=true"
+                + "&maxPartitionFetchBytes=10485760";
         return new RotaPersistenciaComp06(entrada, uriConfirmacao, processador);
     }
 

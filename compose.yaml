@@ -45,6 +45,8 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_MESSAGE_MAX_BYTES: "10485760"
+      KAFKA_REPLICA_FETCH_MAX_BYTES: "10485760"
       KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
     volumes:
       - kafka-data:/tmp/kraft-combined-logs
@@ -63,7 +65,8 @@ services:
     command:
       - |
         for nome in pedido servicos-ativos alternativas-candidatas transbordos-avaliados resultados-classificados rejeitados; do
-          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --partitions 1 --replication-factor 1 --topic "analise.$$nome"
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --partitions 1 --replication-factor 1 --config max.message.bytes=10485760 --topic "analise.$$nome"
+          /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --entity-type topics --entity-name "analise.$$nome" --alter --add-config max.message.bytes=10485760
         done
 
   postgres:

@@ -88,11 +88,14 @@ public class RotaPesquisaB2 extends RouteBuilder {
                 + "&autoOffsetReset=earliest"
                 + "&autoCommitEnable=false"
                 + "&allowManualCommit=true"
-                + "&breakOnFirstError=true";
+                + "&breakOnFirstError=true"
+                + "&maxPartitionFetchBytes=10485760";
 
         String saida = "kafka:" + TOPICO_SAIDA
                 + "?brokers=" + brokers
-                + "&synchronous=true";
+                + "&synchronous=true"
+                + "&maxRequestSize=10485760"
+                + "&compressionCodec=gzip";
 
         return new RotaPesquisaB2(
                 entrada,

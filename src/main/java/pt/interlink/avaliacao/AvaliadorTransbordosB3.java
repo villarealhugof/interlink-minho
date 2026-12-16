@@ -98,16 +98,16 @@ public class AvaliadorTransbordosB3 {
     }
 
     /**
-     * Avalia uma mensagem {@code MSG03} em formato JSON textual e devolve a {@code MSG04} em JSON formatado.
+     * Avalia uma mensagem {@code MSG03} em formato JSON textual e devolve a {@code MSG04} em JSON compacto.
      *
      * @param msg03Json conteúdo JSON da MSG03.
-     * @return conteúdo JSON da MSG04 pronta a publicar em {@code analise.transbordos-avaliados}.
+     * @return conteúdo JSON compacto da MSG04 pronta a publicar em {@code analise.transbordos-avaliados}.
      * @throws JsonProcessingException se o JSON de entrada for malformado.
      */
     public String avaliarJson(String msg03Json) throws JsonProcessingException {
         JsonNode entrada = mapper.readTree(msg03Json);
         ObjectNode saida = avaliar(entrada);
-        return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(saida);
+        return mapper.writeValueAsString(saida);
     }
 
     /**

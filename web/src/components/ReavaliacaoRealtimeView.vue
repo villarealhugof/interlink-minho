@@ -400,7 +400,11 @@ onMounted(carregarDados);
                   <td
                     class="compare-val"
                     :class="{
-                      'is-danger': r.tempoPrevistoSeg !== null && r.tempoPrevistoSeg !== undefined && r.tempoPrevistoSeg < (r.tempoMinimoSeg || 120),
+                      'is-danger':
+                        r.classificacaoPrevista === 'INVIAVEL' ||
+                        (r.tempoPrevistoSeg !== null &&
+                          r.tempoPrevistoSeg !== undefined &&
+                          r.tempoPrevistoSeg < ((r.tempoMinimoSeg ?? 120) + (r.tempoPedonalSeg ?? 0))),
                       'is-missing': r.tempoPrevistoSeg === null || r.tempoPrevistoSeg === undefined
                     }"
                   >

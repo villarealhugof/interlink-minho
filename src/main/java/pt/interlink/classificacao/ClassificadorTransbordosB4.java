@@ -93,16 +93,16 @@ public class ClassificadorTransbordosB4 {
     }
 
     /**
-     * Classifica uma mensagem {@code MSG04} em JSON textual e devolve a {@code MSG05} formatada.
+     * Classifica uma mensagem {@code MSG04} em JSON textual e devolve a {@code MSG05} em JSON compacto.
      *
      * @param msg04Json conteúdo JSON da MSG04.
-     * @return conteúdo JSON da MSG05 pronta a publicar em {@code analise.resultados-classificados}.
+     * @return conteúdo JSON compacto da MSG05 pronta a publicar em {@code analise.resultados-classificados}.
      * @throws JsonProcessingException se o JSON de entrada for malformado.
      */
     public String classificarJson(String msg04Json) throws JsonProcessingException {
         JsonNode entrada = mapper.readTree(msg04Json);
         ObjectNode saida = classificar(entrada);
-        return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(saida);
+        return mapper.writeValueAsString(saida);
     }
 
     /**

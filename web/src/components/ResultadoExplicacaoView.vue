@@ -20,12 +20,34 @@ const props = defineProps({
 
 const emit = defineEmits(['selecionar-analise', 'ir-nova-analise']);
 
+const LIMITE_PAGINA_ALTERNATIVAS = 50;
+
 const analisesConcluidas = ref([]);
 const idAtivo = ref('');
 const detalhe = ref(null);
 const carregando = ref(false);
 const erro = ref('');
 const alternativosAbertos = ref(new Set());
+const limiteAlternativasVisiveis = ref(LIMITE_PAGINA_ALTERNATIVAS);
+
+const todasAlternativas = computed(() => detalhe.value?.resultado?.alternativas || []);
+const alternativasVisiveis = computed(() =>
+  todasAlternativas.value.slice(0, limiteAlternativasVisiveis.value)
+);
+const alternativasRestantes = computed(() =>
+  Math.max(0, todasAlternativas.value.length - alternativasVisiveis.value.length)
+);
+
+function mostrarMaisAlternativas() {
+  limiteAlternativasVisiveis.value = Math.min(
+    todasAlternativas.value.length,
+    limiteAlternativasVisiveis.value + LIMITE_PAGINA_ALTERNATIVAS
+  );
+}
+
+function mostrarTodasAlternativas() {
+  limiteAlternativasVisiveis.value = todasAlternativas.value.length;
+}
 
 function duracaoAlternativaSeg(alt) {
   const segs = alt?.segmentos || [];
@@ -227,6 +249,7 @@ async function carregarDetalhe(analysisId) {
   try {
     const resp = await api.obterDetalheAnalise(analysisId);
     detalhe.value = resp;
+    limiteAlternativasVisiveis.value = LIMITE_PAGINA_ALTERNATIVAS;
     selecionarAberturaInicial(resp.resultado?.alternativas || []);
   } catch (e) {
     erro.value = e.message || 'Não foi possível carregar o resultado selecionado.';
@@ -389,13 +412,13 @@ onMounted(carregarListaEDetalhe);
             <p class="section-sub tnum">
               {{ formatarDataPt(detalhe.resultado.pedido?.dataAnalise) }},
               {{ formatarJanelaHoraria(detalhe.resultado.pedido?.horaInicio, detalhe.resultado.pedido?.horaFim) }} ·
-              {{ (detalhe.resultado.alternativas || []).length }} alternativa(s)
+              {{ todasAlternativas.length }} alternativa(s)<template v-if="alternativasRestantes > 0"> (a mostrar {{ alternativasVisiveis.length }})</template>
             </p>
           </div>
         </div>
 
         <div
-          v-if="(detalhe.resultado.alternativas || []).length === 0"
+          v-if="todasAlternativas.length === 0"
           class="panel empty-state"
         >
           <div class="empty-state-title">Sem alternativas encontradas</div>
@@ -416,7 +439,7 @@ onMounted(carregarListaEDetalhe);
           </div>
 
           <article
-            v-for="alt in detalhe.resultado.alternativas"
+            v-for="alt in alternativasVisiveis"
             :key="alt.alternativaId"
             class="alt-item"
           >
@@ -584,7 +607,14 @@ onMounted(carregarListaEDetalhe);
                           <div>
                             <div class="fact-label">Espera prolongada</div>
                             <div class="fact-value">
-                              {{ alt.transbordos[idx].esperaProlongada ? 'Sim' : 'Não' }}
+                              {{
+                                alt.transbordos[idx].esperaProlongada === null ||
+                                alt.transbordos[idx].esperaProlongada === undefined
+                                  ? 'Não aplicável'
+                                  : alt.transbordos[idx].esperaProlongada
+                                    ? 'Sim'
+                                    : 'Não'
+                              }}
                             </div>
                           </div>
                         </div>
@@ -666,6 +696,30 @@ onMounted(carregarListaEDetalhe);
               </div>
             </div>
           </article>
+        </div>
+
+        <div v-if="alternativasRestantes > 0" class="alt-pagination-bar">
+          <span class="section-sub mt-0 tnum">
+            A apresentar <strong>{{ alternativasVisiveis.length }}</strong> de
+            <strong>{{ todasAlternativas.length }}</strong> alternativas.
+          </span>
+          <div class="inline-wrap">
+            <button
+              v-if="alternativasRestantes > LIMITE_PAGINA_ALTERNATIVAS"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="mostrarMaisAlternativas"
+            >
+              Mostrar mais {{ LIMITE_PAGINA_ALTERNATIVAS }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="mostrarTodasAlternativas"
+            >
+              Mostrar restantes ({{ alternativasRestantes }})
+            </button>
+          </div>
         </div>
       </section>
 

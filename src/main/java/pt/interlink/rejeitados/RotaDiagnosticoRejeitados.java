@@ -51,7 +51,8 @@ public class RotaDiagnosticoRejeitados extends RouteBuilder {
                 + "?brokers=" + brokers
                 + "&groupId=" + grupo
                 + "&autoOffsetReset=earliest"
-                + "&breakOnFirstError=true";
+                + "&breakOnFirstError=true"
+                + "&maxPartitionFetchBytes=10485760";
         return new RotaDiagnosticoRejeitados(entrada, uriConfirmacao, consumidor);
     }
 

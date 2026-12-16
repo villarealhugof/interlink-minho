@@ -116,8 +116,12 @@ public class RotaClassificacaoB4 extends RouteBuilder {
         String entrada = "kafka:" + TOPICO_ENTRADA
                 + "?brokers=" + brokers
                 + "&groupId=" + GRUPO_CONSUMIDOR
-                + "&autoOffsetReset=earliest";
-        String saida = "kafka:" + TOPICO_SAIDA + "?brokers=" + brokers;
+                + "&autoOffsetReset=earliest"
+                + "&maxPartitionFetchBytes=10485760";
+        String saida = "kafka:" + TOPICO_SAIDA
+                + "?brokers=" + brokers
+                + "&maxRequestSize=10485760"
+                + "&compressionCodec=gzip";
         return new RotaClassificacaoB4(entrada, saida, classificador);
     }
 
@@ -153,10 +157,13 @@ public class RotaClassificacaoB4 extends RouteBuilder {
                 + "&autoOffsetReset=earliest"
                 + "&autoCommitEnable=false"
                 + "&allowManualCommit=true"
-                + "&breakOnFirstError=true";
+                + "&breakOnFirstError=true"
+                + "&maxPartitionFetchBytes=10485760";
         String saida = "kafka:" + TOPICO_SAIDA
                 + "?brokers=" + brokers
-                + "&synchronous=true";
+                + "&synchronous=true"
+                + "&maxRequestSize=10485760"
+                + "&compressionCodec=gzip";
 
         return new RotaClassificacaoB4(entrada, saida, classificador, repositorio, clock);
     }

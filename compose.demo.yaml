@@ -1,0 +1,33 @@
+name: interlink-simulacao
+x-demo: &demo
+  image: interlink-demo:local
+  build: .
+  entrypoint: ["java", "-cp", "classes:lib/*", "pt.interlink.web.DemonstracaoGtfs"]
+
+services:
+  fonte:
+    <<: *demo
+    command: ["fonte"]
+    healthcheck:
+      test: ["CMD", "java", "-cp", "classes:lib/*", "pt.interlink.web.DemonstracaoGtfs", "health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+    environment:
+      DEMO_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:8090:8090"
+  aplicacao:
+    <<: *demo
+    command: ["web"]
+    depends_on:
+      fonte:
+        condition: service_healthy
+    environment:
+      DEMO_BIND: 0.0.0.0
+      GTFS_SIMULACAO: "true"
+      GTFS_URL: http://fonte:8090/oferta.zip
+      GTFS_DIR: /tmp/gtfs-demo
+    ports:
+      - "127.0.0.1:8081:8081"

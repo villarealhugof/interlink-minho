@@ -41,6 +41,7 @@ public class PesquisadorAlternativasB2 {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final Clock clock;
+    private final Map<String, Map<String, Integer>> ligacoes;
     private final Supplier<String> geradorMessageId;
 
     private final Map<String, ObjectNode> processadas =
@@ -55,6 +56,12 @@ public class PesquisadorAlternativasB2 {
             Clock clock,
             Supplier<String> geradorMessageId) {
 
+        this(clock, geradorMessageId, null);
+    }
+
+    public PesquisadorAlternativasB2(Clock clock, Supplier<String> geradorMessageId,
+            pt.interlink.suporte.RepositorioGeografiaPedonal geografia) {
+        this.ligacoes = geografia == null ? Map.of() : geografia.ligacoes();
         this.clock = Objects.requireNonNull(clock);
         this.geradorMessageId =
                 Objects.requireNonNull(geradorMessageId);
@@ -260,8 +267,8 @@ public class PesquisadorAlternativasB2 {
     /**
      * Pesquisa ligações diretas e com transbordos.
      *
-     * A primeira versão considera transbordos na mesma
-     * paragem e horários planeados em ordem cronológica.
+     * Considera a mesma paragem e os percursos pedonais dirigidos de COMP08.
+     * Só permite embarques posteriores à chegada a pé.
      * Os critérios de viabilidade são avaliados em B3/B4.
      */
     private void procurar(
@@ -328,6 +335,12 @@ public class PesquisadorAlternativasB2 {
                             viagensUtilizadas,
                             resultados
                     );
+                    for (var percurso : ligacoes.getOrDefault(destino.stopId(), Map.of()).entrySet()) {
+                        if (percurso.getValue() <= horaFim - chegada) {
+                            procurar(percurso.getKey(), destinoFinal, chegada + percurso.getValue(),
+                                    horaFim, maxTransbordos, embarques, caminho, viagensUtilizadas, resultados);
+                        }
+                    }
                 }
 
                 caminho.remove(caminho.size() - 1);

@@ -28,17 +28,20 @@ public final class CatalogoParagensGtfs {
     private final Map<String, ParagemGtfs> paragensPorId;
     private final Map<String, LinhaGtfs> linhasPorRouteId;
     private final Map<String, String> routePorTripId;
+    private final Map<String, String> shapePorTripId;
 
     private CatalogoParagensGtfs(
             List<ParagemGtfs> paragensOrdenadas,
             Map<String, ParagemGtfs> paragensPorId,
             Map<String, LinhaGtfs> linhasPorRouteId,
-            Map<String, String> routePorTripId
+            Map<String, String> routePorTripId,
+            Map<String, String> shapePorTripId
     ) {
         this.paragensOrdenadas = List.copyOf(paragensOrdenadas);
         this.paragensPorId = Map.copyOf(paragensPorId);
         this.linhasPorRouteId = Map.copyOf(linhasPorRouteId);
         this.routePorTripId = Map.copyOf(routePorTripId);
+        this.shapePorTripId = Map.copyOf(shapePorTripId);
     }
 
     public static CatalogoParagensGtfs carregarDePastaGtfs(Path pastaMap) throws IOException {
@@ -76,18 +79,34 @@ public final class CatalogoParagensGtfs {
         }
 
         Map<String, String> tripRouteMap = new HashMap<>();
+        Map<String, String> tripShapeMap = new HashMap<>();
         Path tripsPath = pastaMap.resolve("trips.txt");
         if (Files.exists(tripsPath)) {
             for (Map<String, String> linha : lerCsvComAspas(tripsPath)) {
                 String tripId = linha.getOrDefault("trip_id", "").trim();
                 String routeId = linha.getOrDefault("route_id", "").trim();
+                String shapeId = linha.getOrDefault("shape_id", "").trim();
                 if (!tripId.isEmpty() && !routeId.isEmpty()) {
                     tripRouteMap.put(tripId, routeId);
+                }
+                if (!tripId.isEmpty() && !shapeId.isEmpty()) {
+                    tripShapeMap.put(tripId, shapeId);
                 }
             }
         }
 
-        return new CatalogoParagensGtfs(ordenadas, paragensMap, linhasMap, tripRouteMap);
+        return new CatalogoParagensGtfs(ordenadas, paragensMap, linhasMap, tripRouteMap, tripShapeMap);
+    }
+
+    java.util.Set<String> linhas() { return linhasPorRouteId.keySet(); }
+    java.util.Set<String> idsParagens() { return paragensPorId.keySet(); }
+
+    static CatalogoParagensGtfs vazio() {
+        return new CatalogoParagensGtfs(List.of(), Map.of(), Map.of(), Map.of(), Map.of());
+    }
+
+    void validar(pt.interlink.suporte.RepositorioOfertaGtfs oferta) {
+        oferta.validar(paragensPorId.keySet(), linhasPorRouteId.keySet());
     }
 
     public List<ParagemGtfs> paragens() {
@@ -106,6 +125,14 @@ public final class CatalogoParagensGtfs {
                 .toList();
     }
 
+    public ParagemGtfs paragem(String stopId) {
+        return stopId == null ? null : paragensPorId.get(stopId);
+    }
+
+    public String shapeIdDaViagem(String tripId) {
+        return tripId == null ? null : shapePorTripId.get(tripId);
+    }
+
     public String nomeParagem(String stopId) {
         if (stopId == null) {
             return null;
@@ -119,7 +146,7 @@ public final class CatalogoParagensGtfs {
             return null;
         }
         String routeId = routePorTripId.get(tripId);
-        if (routeId == null && tripId.contains("_")) {
+        if (!linhasPorRouteId.isEmpty() && routeId == null && tripId.contains("_")) {
             routeId = tripId.substring(0, tripId.indexOf('_'));
         }
         if (routeId == null) {
@@ -173,7 +200,7 @@ public final class CatalogoParagensGtfs {
         return registos;
     }
 
-    private static List<String> separarLinhaCsv(String linha) {
+    static List<String> separarLinhaCsv(String linha) {
         List<String> campos = new ArrayList<>();
         StringBuilder atual = new StringBuilder();
         boolean entreAspas = false;
@@ -194,6 +221,7 @@ public final class CatalogoParagensGtfs {
                 atual.append(ch);
             }
         }
+        if (entreAspas) throw new IllegalArgumentException("Campo CSV com aspas por fechar");
         campos.add(atual.toString());
         return campos;
     }

@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
  */
 public final class ServidorWebInterlink implements AutoCloseable {
 
+    private final java.util.concurrent.Semaphore comparacao = new java.util.concurrent.Semaphore(1);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final HttpServer server;
@@ -76,6 +77,54 @@ public final class ServidorWebInterlink implements AutoCloseable {
         Map<String, String> query = parseQuery(uri.getRawQuery());
 
         try {
+            if ("POST".equals(metodo) && "/api/gtfs/comparar".equals(caminho)) {
+                if (!comparacao.tryAcquire()) {
+                    responderErro(exchange, 409, "Já está a decorrer uma comparação de ZIP.");
+                    return;
+                }
+                try {
+                    int limite = 32 * 1024 * 1024;
+                    byte[] zip = exchange.getRequestBody().readNBytes(limite + 1);
+                    if (zip.length > limite) {
+                        responderErro(exchange, 413, "O ZIP excede 32 MiB.");
+                        return;
+                    }
+                    ObjectNode relatorio;
+                    try {
+                        relatorio = servico.analisarZip(zip);
+                    } catch (IOException | IllegalArgumentException e) {
+                        responderErro(exchange, 400, "Não foi possível ler o ZIP GTFS. Verifique a estrutura e os limites.");
+                        return;
+                    }
+                    responderJson(exchange, 200, relatorio);
+                } finally {
+                    comparacao.release();
+                }
+                return;
+            }
+            if ("GET".equals(metodo) && "/api/gtfs".equals(caminho)) {
+                responderJson(exchange, 200, servico.painelGtfs(query.get("comparar")));
+                return;
+            }
+            if ("GET".equals(metodo) && "/api/gtfs/avaliacao".equals(caminho)) {
+                responderJson(exchange, 200, servico.atualidadeAnalise(query.get("id")));
+                return;
+            }
+            if ("POST".equals(metodo) && "/api/gtfs/reavaliar".equals(caminho)) {
+                responderJson(exchange, 201, servico.reavaliarOferta(lerJsonCorpo(exchange).path("id").asText()));
+                return;
+            }
+            if ("POST".equals(metodo) && "/api/gtfs/verificar".equals(caminho)) {
+                var resultado = servico.verificarAgora();
+                switch (resultado) {
+                    case SEM_FONTE -> responderErro(exchange, 503, "Fonte GTFS por configurar.");
+                    case EM_CURSO -> responderErro(exchange, 409, "Já existe uma verificação em curso.");
+                    case FALHA -> responderErro(exchange, 502, "Falha na atualização. Oferta anterior mantida.");
+                    default -> responderJson(exchange, 200, MAPPER.createObjectNode().put("resultado", resultado.name()));
+                }
+                return;
+            }
+
             if ("GET".equals(metodo) && "/api/estado".equals(caminho)) {
                 responderJson(exchange, 200, servico.obterEstadoSistema());
                 return;
@@ -97,6 +146,18 @@ public final class ServidorWebInterlink implements AutoCloseable {
                     responderJson(exchange, 201, servico.submeterAnalise(body));
                     return;
                 }
+            }
+
+            if (caminho.startsWith("/api/analises/") && caminho.endsWith("/mapa") && "GET".equals(metodo)) {
+                String trecho = caminho.substring("/api/analises/".length(), caminho.length() - "/mapa".length());
+                String analysisId = URLDecoder.decode(trecho, StandardCharsets.UTF_8);
+                Optional<ObjectNode> mapa = servico.obterMapaAnalise(analysisId, query.get("alternativa"));
+                if (mapa.isPresent()) {
+                    responderJson(exchange, 200, mapa.get());
+                } else {
+                    responderErro(exchange, 404, "Resultado não encontrado para mapa: " + analysisId);
+                }
+                return;
             }
 
             if (caminho.startsWith("/api/analises/") && "GET".equals(metodo)) {

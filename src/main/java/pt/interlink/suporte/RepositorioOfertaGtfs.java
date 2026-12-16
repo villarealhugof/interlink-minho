@@ -119,6 +119,45 @@ public class RepositorioOfertaGtfs {
     }
 
     /** Versão identificada da oferta carregada (ex.: {@code TUB-2026-v1}). */
+    public LocalDate inicio() {
+        return calendarios.stream().map(Calendario::inicio).min(LocalDate::compareTo).orElseThrow();
+    }
+
+    public LocalDate fim() {
+        return calendarios.stream().map(Calendario::fim).max(LocalDate::compareTo).orElseThrow();
+    }
+
+    public boolean cobre(LocalDate data) {
+        return calendarios.stream().anyMatch(c -> !data.isBefore(c.inicio()) && !data.isAfter(c.fim()));
+    }
+
+    public void validar(Set<String> paragens, Set<String> linhas) {
+        Set<String> servicos = new java.util.HashSet<>();
+        Set<String> ids = new java.util.HashSet<>();
+        if (viagens.isEmpty() || calendarios.isEmpty()) throw new IllegalArgumentException("Oferta vazia");
+        for (Calendario c : calendarios) {
+            if (c.serviceId().isBlank() || !servicos.add(c.serviceId()) || c.fim().isBefore(c.inicio()))
+                throw new IllegalArgumentException("Calendário inválido");
+        }
+        for (ExcecaoCalendario e : excecoes) {
+            if (!servicos.contains(e.serviceId()) || (e.exceptionType() != 1 && e.exceptionType() != 2))
+                throw new IllegalArgumentException("Exceção inválida");
+        }
+        for (Viagem v : viagens) {
+            if (v.tripId().isBlank() || !ids.add(v.tripId()) || !linhas.contains(v.routeId())
+                    || !servicos.contains(v.serviceId()) || paragensDaViagem(v.tripId()).size() < 2)
+                throw new IllegalArgumentException("Viagem inválida");
+            int anterior = -1;
+            for (HorarioParagem h : paragensDaViagem(v.tripId())) {
+                if (!paragens.contains(h.stopId()) || h.sequencia() <= anterior
+                        || TempoGtfs.paraSegundos(h.horaChegada()) > TempoGtfs.paraSegundos(h.horaPartida()))
+                    throw new IllegalArgumentException("Horário inválido");
+                anterior = h.sequencia();
+            }
+        }
+        if (!ids.containsAll(paragensPorViagem.keySet())) throw new IllegalArgumentException("Horários órfãos");
+    }
+
     public String ofertaVersion() {
         return ofertaVersion;
     }
@@ -168,6 +207,8 @@ public class RepositorioOfertaGtfs {
         String[] colunas = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"};
         boolean[] dias = new boolean[7];
         for (int i = 0; i < 7; i++) {
+            if (!"1".equals(l.get(colunas[i])) && !"0".equals(l.get(colunas[i])))
+                throw new IllegalArgumentException("Dia de calendário inválido");
             dias[i] = "1".equals(l.get(colunas[i]));
         }
         return new Calendario(l.get("service_id"), dias,

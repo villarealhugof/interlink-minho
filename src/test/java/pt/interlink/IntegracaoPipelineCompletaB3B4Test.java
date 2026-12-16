@@ -27,6 +27,7 @@ import pt.interlink.persistencia.EstadoAnalise;
 import pt.interlink.persistencia.EtapaPipeline;
 import pt.interlink.persistencia.PersistenciaRealtimeComp06;
 import pt.interlink.persistencia.ProcessadorPersistenciaComp06;
+import pt.interlink.persistencia.ProtecaoBaseDados;
 import pt.interlink.persistencia.RepositorioPipelineMemoria;
 import pt.interlink.persistencia.RepositorioPipelinePostgres;
 import pt.interlink.persistencia.ResultadoAnalisePersistido;
@@ -71,7 +72,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class IntegracaoPipelineCompletaB3B4Test {
 
-    private static final String BROKER = "localhost:9092";
+    private static final String BROKER = ProtecaoBaseDados.brokerTestes();
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
@@ -166,21 +167,26 @@ class IntegracaoPipelineCompletaB3B4Test {
     @Test
     @DisplayName("Kafka 3.9.1 + PostgreSQL 17: B1 -> B2 -> B3 (com estado) -> B4 (com estado) -> COMP06 + Realtime Outubro")
     void integracaoRealKafkaPostgresB1B2B3B4Comp06ERealtime() throws Exception {
-        ConfiguracaoPostgres cfg = ConfiguracaoPostgres.deAmbiente();
+        ConfiguracaoPostgres cfg = ProtecaoBaseDados.configuracaoTestes();
+        ProtecaoBaseDados.exigirBaseDeTestes(cfg.jdbcUrl());
         boolean postgresUp;
         try (Connection conn = cfg.abrirLigacao()) {
             postgresUp = conn.isValid(2);
         } catch (Exception e) {
             postgresUp = false;
         }
+        String[] hostPorta = BROKER.split(":", 2);
+        String host = hostPorta[0];
+        int porta = hostPorta.length > 1 ? Integer.parseInt(hostPorta[1]) : 9094;
         boolean kafkaUp;
         try (Socket s = new Socket()) {
-            s.connect(new InetSocketAddress("127.0.0.1", 9092), 1500);
+            s.connect(new InetSocketAddress(host, porta), 1500);
             kafkaUp = true;
         } catch (Exception e) {
             kafkaUp = false;
         }
-        Assumptions.assumeTrue(postgresUp && kafkaUp, "Docker (PostgreSQL/Kafka) inativo; teste de integração ignorado.");
+        Assumptions.assumeTrue(postgresUp && kafkaUp,
+                "Infraestrutura Docker de testes (compose.test.yaml) inativa; teste de integração ignorado.");
 
         RepositorioPipelinePostgres repoPg = new RepositorioPipelinePostgres(cfg);
         repoPg.inicializarEsquema();

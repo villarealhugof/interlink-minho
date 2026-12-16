@@ -82,8 +82,10 @@ public class RepositorioPipelinePostgres implements ContratoEstadoPipeline {
 
     /**
      * Remove todos os registos das tabelas da Pipeline B (uso exclusivo em testes de integração).
+     * Protegido por {@link ProtecaoBaseDados#exigirBaseDeTestes(String)} contra execução na base principal.
      */
     public void limparTabelas() {
+        ProtecaoBaseDados.exigirBaseDeTestes(configuracao.jdbcUrl());
         String sql = """
                 TRUNCATE TABLE
                     resultados_realtime,

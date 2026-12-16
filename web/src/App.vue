@@ -13,6 +13,7 @@ import {
   TriangleAlert
 } from 'lucide-vue-next';
 import { api } from './api.js';
+import GestaoDadosView from './components/GestaoDadosView.vue';
 import NovaAnaliseView from './components/NovaAnaliseView.vue';
 import ResultadoExplicacaoView from './components/ResultadoExplicacaoView.vue';
 import ReavaliacaoRealtimeView from './components/ReavaliacaoRealtimeView.vue';
@@ -21,11 +22,35 @@ import DiagnosticoRejeicoesView from './components/DiagnosticoRejeicoesView.vue'
 const activeTab = ref('nova-analise');
 const selectedAnalysisId = ref('');
 const estadoSistema = ref(null);
+const verificando = ref(false);
+const retornoGtfs = ref('');
+
+async function verificarGtfs() {
+  if (verificando.value) return;
+  verificando.value = true;
+  retornoGtfs.value = '';
+  try {
+    const { resultado } = await api.verificarGtfs();
+    retornoGtfs.value = resultado === 'ATUALIZADA' ? 'Nova versão publicada.' : 'Sem alterações.';
+  } catch (erro) {
+    retornoGtfs.value = erro.message;
+  } finally {
+    await atualizarEstadoGlobal();
+    verificando.value = false;
+  }
+}
 const paragens = ref([]);
 const carregandoParagens = ref(true);
 const erroCatalogoParagens = ref(false);
 
 const apiStatus = ref('connecting'); // 'connecting' | 'ok' | 'error'
+const estadoGtfs = computed(() => {
+  const g = estadoSistema.value?.gtfs;
+  if (apiStatus.value === 'error') return 'Estado indisponível';
+  if (!g?.configurada) return 'Fonte por configurar';
+  if (!g.verificacao && !g.tentativa) return 'A aguardar verificação';
+  return g.aviso || (g.verificacao ? 'Fonte verificada' : 'A aguardar verificação');
+});
 const erroGlobal = ref('');
 const carregandoEstado = ref(false);
 const dadosTecnicosAbertos = ref(false);
@@ -60,6 +85,16 @@ const navItems = computed(() => {
       count: null,
       countTone: 'neutral',
       countAria: ''
+    },
+    {
+      id: 'dados',
+      label: 'Gestão de dados',
+      icon: SlidersHorizontal,
+      count: estadoSistema.value?.resumoAlertas?.total > 0 ? estadoSistema.value.resumoAlertas.total : null,
+      countTone: estadoSistema.value?.resumoAlertas?.criticas > 0 ? 'danger' : 'active',
+      countAria: estadoSistema.value?.resumoAlertas?.total > 0
+        ? `${estadoSistema.value.resumoAlertas.total} alerta(s) de qualidade`
+        : ''
     },
     {
       id: 'realtime',
@@ -122,7 +157,11 @@ async function atualizarEstadoGlobal({ manual = false } = {}) {
   const estadoAnterior = apiStatus.value;
   try {
     carregandoEstado.value = true;
+    const anterior = estadoSistema.value?.ofertaPlaneadaVersion;
+    const tentativa = estadoSistema.value?.gtfs?.tentativa;
     estadoSistema.value = await api.obterEstado();
+    if (!verificando.value && tentativa !== estadoSistema.value.gtfs?.tentativa) retornoGtfs.value = '';
+    if (anterior && anterior !== estadoSistema.value.ofertaPlaneadaVersion) await carregarCatalogoParagens();
     apiStatus.value = 'ok';
     erroGlobal.value = '';
     if (estadoAnterior === 'error') {
@@ -397,6 +436,26 @@ onUnmounted(() => {
       </header>
 
       <main class="page-content">
+        <aside v-if="estadoSistema?.gtfs" class="estado-gtfs" role="status"
+          :class="{ aviso: !estadoSistema.gtfs.configurada || !estadoSistema.gtfs.verificacao || estadoSistema.gtfs.aviso || !estadoSistema.gtfs.cobreHoje,
+                    erro: apiStatus === 'error' }">
+          <strong v-if="estadoSistema.gtfs.simulacao">SIMULAÇÃO · Dados de teste</strong>
+          <strong>Horários GTFS · {{ estadoSistema.ofertaPlaneadaVersion.slice(0, 17) }}</strong>
+          <span>{{ estadoSistema.gtfs.inicio }} — {{ estadoSistema.gtfs.fim }}</span>
+          <span v-if="estadoSistema.realtime">Trip Updates · {{ estadoSistema.realtime.estado }}</span>
+          <span v-if="!estadoSistema.gtfs.cobreHoje">Sem cobertura para hoje.</span>
+          <span>{{ estadoGtfs }}</span>
+          <span v-if="estadoSistema.gtfs.verificacao">Última verificação com sucesso em
+            {{ new Date(estadoSistema.gtfs.verificacao).toLocaleString('pt-PT') }}</span>
+          <span v-if="apiStatus === 'ok' && estadoSistema.gtfs.configurada && estadoSistema.gtfs.proxima">Próxima verificação automática em
+            {{ new Date(estadoSistema.gtfs.proxima).toLocaleString('pt-PT') }}</span>
+          <button type="button" class="btn btn-secondary btn-sm"
+            :disabled="!estadoSistema.gtfs.configurada || verificando || estadoSistema.gtfs.emCurso || apiStatus === 'error'"
+            @click="verificarGtfs">
+            {{ verificando || estadoSistema.gtfs.emCurso ? 'A verificar…' : 'Verificar agora' }}
+          </button>
+          <span v-if="retornoGtfs && apiStatus === 'ok' && estadoSistema.gtfs.configurada && !estadoSistema.gtfs.aviso">{{ retornoGtfs }}</span>
+        </aside>
         <div v-if="erroGlobal" class="notice notice-danger" role="alert">
           <div class="notice-body">
             <TriangleAlert :size="18" :stroke-width="1.8" class="notice-icon" aria-hidden="true" />
@@ -426,9 +485,12 @@ onUnmounted(() => {
         <ResultadoExplicacaoView
           v-else-if="activeTab === 'resultado'"
           :selected-analysis-id="selectedAnalysisId"
+          :estado-sistema="estadoSistema"
           @selecionar-analise="id => (selectedAnalysisId = id)"
           @ir-nova-analise="irParaNovaAnalise"
         />
+
+        <GestaoDadosView v-else-if="activeTab === 'dados'" :estado="estadoSistema" />
 
         <ReavaliacaoRealtimeView
           v-else-if="activeTab === 'realtime'"
@@ -446,3 +508,28 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.estado-gtfs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  padding: .75rem 1rem;
+  font-size: .875rem;
+  border-radius: .5rem;
+  background: var(--c-viable-tint);
+  color: var(--c-viable);
+  border: 1px solid var(--c-viable-border);
+}
+.estado-gtfs.aviso {
+  background: var(--c-warning-tint);
+  color: var(--c-warning-text);
+  border-color: var(--c-warning-border);
+}
+.estado-gtfs.erro {
+  background: var(--c-danger-tint);
+  color: var(--c-danger-text);
+  border-color: var(--c-danger-border);
+}
+</style>

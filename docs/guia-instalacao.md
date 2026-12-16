@@ -1,6 +1,6 @@
-# Guia de Instalação e Execução Local (Equipa InterLink Minho)
+# Guia de Instalação e Execução Local
 
-Este guia explica passo a passo como colocar o projeto completo (**Kafka + PostgreSQL + B1–B4 + COMP06 + Rejeitados + Interface Web Vue.js**) a funcionar em qualquer computador da equipa (**Windows, macOS ou Linux**).
+Este guia explica passo a passo como colocar o projeto completo (**Kafka + PostgreSQL + B1–B4 + COMP06 + Rejeitados + Interface Web Vue.js**) a funcionar em **Windows, macOS ou Linux**.
 
 ---
 
@@ -67,8 +67,9 @@ Validação rápida em 30 segundos:
 1. No topo direito deve aparecer **`API disponível`**.
 2. Em **Nova análise**, clica em **`Exemplo com transbordo`** (`186 → 16`) e depois em **`Analisar percurso`**.
 3. O progresso deve evoluir até **`Concluída`** em poucos segundos → clica em **`Ver resultado`** para ver as alternativas (incluindo `14_1` direta e `14_1 + 96_5` via `CARMO (MERCADO)`).
-4. Em **Reavaliação**, clica em **`Executar todos`** para validar os 5 cenários offline de `2026-10-19` (`RT01`–`RT03`).
-5. Em **Diagnóstico**, verifica **Análises guardadas** e testa **`Mensagem repetida (T03)`** e **`Prazo expirado (T05)`**.
+4. Em **Gestão de dados**, consulta os alertas de qualidade, o estado das fontes (TUB/MAP/Trip Updates), comparações de versões e exportação PDF/CSV.
+5. Em **Reavaliação**, clica em **`Executar todos`** para validar os 5 cenários offline de `2026-10-19` (`RT01`–`RT03`).
+6. Em **Diagnóstico**, verifica **Análises guardadas** e testa **`Mensagem repetida (T03)`** e **`Prazo expirado (T05)`**.
 
 ### Outros pontos de acesso locais
 | Serviço | Endereço / Credenciais |
@@ -107,16 +108,16 @@ docker compose --profile cli run --rm pedido
 ## 6. Correr testes automatizados (opcional para desenvolvimento)
 
 ### Testes unitários e HTTP offline (sem precisar do Docker ligado)
-Se tiveres JDK 21 + Maven instalados:
+Com JDK 21 + Maven instalados:
 ```bash
 mvn test
 ```
-*(Executa os 139 testes offline, incluindo `ServidorWebInterlinkTest`.)*
 
-### Testes de integração reais contra PostgreSQL 17 + Kafka 3.9.1
-Com `postgres` e `kafka` a correr (`docker compose up -d postgres postgres-init kafka topicos`):
+### Testes de integração reais contra PostgreSQL 17 + Kafka 3.9.1 (infraestrutura isolada)
+A base de dados principal (`interlink`) está protegida contra operações destrutivas. Para correr a suite completa numa infraestrutura isolada (`interlink_test`):
 ```bash
-mvn test -Dtest=IntegracaoPostgresKafkaTest,IntegracaoPipelineCompletaB3B4Test
+docker compose -f compose.test.yaml --profile runner run --rm testes
+docker compose -f compose.test.yaml down -v
 ```
 
 ### Desenvolvimento live do frontend Vue.js (opcional)

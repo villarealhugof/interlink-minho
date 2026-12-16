@@ -42,6 +42,17 @@ public final class LeitorGtfsRealtime {
             feed = GtfsRealtime.FeedMessage.parseFrom(input);
         }
 
+        return converter(feed, origemCaptura);
+    }
+
+    public CapturaRealtime lerCompleta(byte[] bytes, String origem) throws IOException {
+        var feed = GtfsRealtime.FeedMessage.parseFrom(bytes);
+        if (!"FULL_DATASET".equals(feed.getHeader().getIncrementality().name()))
+            throw new IOException("Captura incremental não suportada");
+        return converter(feed, origem);
+    }
+
+    private CapturaRealtime converter(GtfsRealtime.FeedMessage feed, String origemCaptura) {
         GtfsRealtime.FeedHeader header = feed.getHeader();
 
         Instant instanteCaptura = header.hasTimestamp()

@@ -120,6 +120,16 @@ public class RepositorioGeografiaPedonal {
     }
 
     /** Constrói a chave canónica para indexar um par ordenado de paragens. */
+    public Map<String, Map<String, Integer>> ligacoes() {
+        Map<String, Map<String, Integer>> rede = new java.util.HashMap<>();
+        percursosVerificaveis.forEach((par, percurso) -> {
+            String[] ids = par.split("->", 2);
+            if (ids.length == 2 && !ids[0].equals(ids[1]) && percurso.tempoPedonalSeg() >= 0)
+                rede.computeIfAbsent(ids[0], k -> new java.util.TreeMap<>()).put(ids[1], percurso.tempoPedonalSeg());
+        });
+        return rede;
+    }
+
     public static String chave(String origemId, String destinoId) {
         return origemId + "->" + destinoId;
     }

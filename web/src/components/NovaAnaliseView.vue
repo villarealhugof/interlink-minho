@@ -194,7 +194,6 @@ async function submeterFormulario() {
       horaInicio: normalizarHoraEnvio(form.value.horaInicio),
       horaFim: normalizarHoraEnvio(form.value.horaFim),
       maxTransbordos: Number(form.value.maxTransbordos),
-      ofertaVersion: props.estadoSistema?.ofertaPlaneadaVersion || form.value.ofertaVersion,
       criteriosVersion: props.estadoSistema?.criteriosVersion || form.value.criteriosVersion
     };
 
@@ -359,7 +358,7 @@ onUnmounted(pararPolling);
 
         <!-- Referência em modo de leitura da oferta e critérios -->
         <div class="form-meta-line">
-          <span>Oferta planeada: <strong class="mono">{{ ofertaLabel }}</strong></span>
+          <span>Oferta ativa: <strong class="mono" :title="ofertaLabel">{{ ofertaLabel.slice(0, 17) }}</strong></span>
           <span>Critérios: <strong>{{ criteriosLabel }}</strong></span>
         </div>
 
@@ -511,6 +510,7 @@ onUnmounted(pararPolling);
             <div>
               <dt>Versão da oferta</dt>
               <dd class="mono">{{ analiseAtiva.ofertaVersion }}</dd>
+              <dd v-if="analiseAtiva.avisoCatalogo">{{ analiseAtiva.avisoCatalogo }}</dd>
             </div>
             <div>
               <dt>Versão dos critérios</dt>

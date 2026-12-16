@@ -56,7 +56,7 @@ public class SeletorServicosB1 {
     public static final int SEQUENCIA_SAIDA = 2;
 
     /** Oferta GTFS (COMP07 / DOfertaGTFS). */
-    private final RepositorioOfertaGtfs oferta;
+    private final java.util.function.Function<String, RepositorioOfertaGtfs> resolver;
 
     /** Serializador/desserializador JSON (Jackson). */
     private final ObjectMapper mapper;
@@ -83,7 +83,13 @@ public class SeletorServicosB1 {
      * Construtor completo que permite injetar {@link Clock} e gerador de {@code messageId} em testes.
      */
     public SeletorServicosB1(RepositorioOfertaGtfs oferta, Clock clock, Supplier<String> geradorMessageId) {
-        this.oferta = Objects.requireNonNull(oferta, "oferta é obrigatória");
+        this(clock, geradorMessageId, v -> oferta);
+        Objects.requireNonNull(oferta, "oferta é obrigatória");
+    }
+
+    public SeletorServicosB1(Clock clock, Supplier<String> geradorMessageId,
+                             java.util.function.Function<String, RepositorioOfertaGtfs> resolver) {
+        this.resolver = Objects.requireNonNull(resolver);
         this.clock = Objects.requireNonNull(clock, "clock é obrigatório");
         this.geradorMessageId = Objects.requireNonNull(geradorMessageId, "geradorMessageId é obrigatório");
         this.mapper = new ObjectMapper();
@@ -121,15 +127,15 @@ public class SeletorServicosB1 {
      * @return árvore JSON correspondente à MSG02 (cópia; alterá-la não afeta o registo).
      */
     public ObjectNode selecionar(JsonNode msg01) {
-        validarEntrada(msg01);
+        RepositorioOfertaGtfs oferta = validarEntrada(msg01);
 
         String msg01Id = msg01.path("messageId").asText();
-        ObjectNode msg02 = processadas.computeIfAbsent(msg01Id, id -> construirMsg02(msg01));
+        ObjectNode msg02 = processadas.computeIfAbsent(msg01Id, id -> construirMsg02(msg01, oferta));
         return msg02.deepCopy();
     }
 
     /** Constrói a MSG02 (chamado apenas na primeira receção de cada MSG01). */
-    private ObjectNode construirMsg02(JsonNode msg01) {
+    private ObjectNode construirMsg02(JsonNode msg01, RepositorioOfertaGtfs oferta) {
         JsonNode pedido = msg01.path("payload");
         LocalDate dataAnalise = LocalDate.parse(pedido.path("dataAnalise").asText());
         int inicioSeg = TempoGtfs.paraSegundos(pedido.path("horaInicio").asText());
@@ -204,7 +210,7 @@ public class SeletorServicosB1 {
      * @throws IllegalArgumentException se faltar um campo obrigatório, a sequência não for 1
      *                                  ou a versão da oferta pedida não for a carregada em COMP07.
      */
-    private void validarEntrada(JsonNode msg01) {
+    private RepositorioOfertaGtfs validarEntrada(JsonNode msg01) {
         if (msg01 == null || !msg01.isObject()) {
             throw new IllegalArgumentException("MSG01 inválida: o documento raiz tem de ser um objeto JSON.");
         }
@@ -224,9 +230,11 @@ public class SeletorServicosB1 {
             }
         }
         String ofertaPedida = msg01.path("ofertaVersion").asText();
+        RepositorioOfertaGtfs oferta = resolver.apply(ofertaPedida);
         if (!ofertaPedida.equals(oferta.ofertaVersion())) {
             throw new IllegalArgumentException("MSG01 pede ofertaVersion=" + ofertaPedida
                     + ", mas COMP07 tem carregada " + oferta.ofertaVersion() + ".");
         }
+        return oferta;
     }
 }

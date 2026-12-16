@@ -497,6 +497,7 @@ onUnmounted(limparTimersPosSimulacao);
                       <div>
                         <dt>Versões</dt>
                         <dd class="mono">{{ a.ofertaVersion }} · critérios {{ a.criteriosVersion }}</dd>
+                        <dd v-if="a.avisoCatalogo">{{ a.avisoCatalogo }}</dd>
                       </div>
                       <div>
                         <dt>Prazo limite (deadlineAt)</dt>

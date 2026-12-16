@@ -84,6 +84,19 @@ public class ServicoDemonstracaoWeb {
     private final Clock clock;
 
     private final CatalogoParagensGtfs catalogo;
+    private final AtualizadorOferta ofertas;
+    private final MonitorRealtime monitor;
+
+    AtualizadorOferta.Resultado verificarAgora() {
+        var resultado = ofertas.verificarAgora();
+        if (resultado != AtualizadorOferta.Resultado.EM_CURSO) monitor.verificar();
+        return resultado;
+    }
+
+    public void iniciarAtualizacao() {
+        ofertas.iniciar();
+        monitor.iniciar();
+    }
     private final RepositorioCriterios repositorioCriterios;
     private final RepositorioGeografiaPedonal repositorioGeografia;
     private final RepositorioOfertaGtfs ofertaCompletaMap;
@@ -118,6 +131,10 @@ public class ServicoDemonstracaoWeb {
         this.ofertaCompletaMap = RepositorioOfertaGtfs.carregarDePasta(
                 pastaDados.resolve("map"), OFERTA_PLANEADA_PADRAO
         );
+        this.ofertas = new AtualizadorOferta(pt.interlink.suporte.VersoesOferta.raiz(pastaDados),
+                pastaDados.resolve("map"), new AtualizadorOferta.Oferta(ofertaCompletaMap, catalogo), clock);
+        this.monitor = new MonitorRealtime(clock, System.getenv("GTFS_RT_URL"),
+                Long.parseLong(System.getenv().getOrDefault("GTFS_RT_MAX_IDADE_SEG", "90")));
         this.amostraOutubro = RepositorioOfertaGtfs.carregarDeAmostra(
                 pastaDados.resolve("amostra_2026-10-19.json")
         );
@@ -150,8 +167,10 @@ public class ServicoDemonstracaoWeb {
                 pastaDados.resolve("geografia_pedonal.json")
         );
 
-        SeletorServicosB1 b1 = new SeletorServicosB1(oferta, clock, () -> UUID.randomUUID().toString());
-        PesquisadorAlternativasB2 b2 = new PesquisadorAlternativasB2(clock, () -> UUID.randomUUID().toString());
+        SeletorServicosB1 b1 = new SeletorServicosB1(clock, () -> UUID.randomUUID().toString(),
+                new pt.interlink.suporte.VersoesOferta(oferta,
+                        pt.interlink.suporte.VersoesOferta.raiz(pastaDados))::obter);
+        PesquisadorAlternativasB2 b2 = new PesquisadorAlternativasB2(clock, () -> UUID.randomUUID().toString(), geografia);
         AvaliadorTransbordosB3 b3 = new AvaliadorTransbordosB3(criterios, geografia, clock, () -> UUID.randomUUID().toString());
         ClassificadorTransbordosB4 b4 = new ClassificadorTransbordosB4(criterios, clock, () -> UUID.randomUUID().toString());
         ProcessadorPersistenciaComp06 comp06 = new ProcessadorPersistenciaComp06(repositorio, clock);
@@ -195,7 +214,22 @@ public class ServicoDemonstracaoWeb {
         raiz.put("status", "OK");
         raiz.put("modoTransporte", descricaoModoEnvio);
         raiz.put("schemaVersion", SCHEMA_VERSION_PADRAO);
-        raiz.put("ofertaPlaneadaVersion", OFERTA_PLANEADA_PADRAO);
+        var ativa = ofertas.ativa();
+        var catalogo = ativa.catalogo();
+        raiz.put("ofertaPlaneadaVersion", ativa.id());
+        ofertas.descrever(raiz, ativa);
+        monitor.descrever(raiz);
+        ObjectNode alertas = AlertasQualidadeDados.avaliar(
+                ativa,
+                ofertas.ofertaAnterior(),
+                raiz.path("gtfs"),
+                raiz.path("realtime"),
+                analises,
+                ofertas.ultimoHistorico(),
+                clock
+        );
+        raiz.set("alertasQualidade", alertas.path("alertas"));
+        raiz.set("resumoAlertas", alertas.path("resumo"));
         raiz.put("ofertaOutubroVersion", OFERTA_OUTUBRO);
         raiz.put("criteriosVersion", CRITERIOS_PADRAO);
         raiz.put("prazoGlobalSeg", 60);
@@ -236,6 +270,7 @@ public class ServicoDemonstracaoWeb {
 
     /** GET /api/paragens */
     public ObjectNode listarParagens(String termoPesquisa, int limite) {
+        var catalogo = ofertas.ativa().catalogo();
         int lim = limite <= 0 ? 300 : Math.min(limite, 2500);
         List<ParagemGtfs> lista = catalogo.pesquisarParagens(termoPesquisa, lim);
 
@@ -258,6 +293,10 @@ public class ServicoDemonstracaoWeb {
 
     /** POST /api/analises — COMP01 submissão de pedido */
     public ObjectNode submeterAnalise(JsonNode body) throws Exception {
+        return submeter(body, null);
+    }
+
+    private ObjectNode submeter(JsonNode body, String anterior) throws Exception {
         if (body == null || !body.isObject()) {
             throw new IllegalArgumentException("O corpo do pedido deve ser um objeto JSON válido.");
         }
@@ -274,10 +313,13 @@ public class ServicoDemonstracaoWeb {
         }
         int maxTransbordos = maxNode.asInt();
 
-        String ofertaVersion = body.path("ofertaVersion").asText(OFERTA_PLANEADA_PADRAO);
-        if (ofertaVersion.isBlank()) {
-            ofertaVersion = OFERTA_PLANEADA_PADRAO;
-        }
+        ofertas.antesDaAnalise();
+        monitor.verificarSeNecessario();
+        SelecaoOferta.DecisaoOferta decisaoOferta = ofertas.escolherComExplicacao(
+                dataAnalise, origemId, destinoId, monitor.capturaValida());
+        String ofertaVersion = decisaoOferta.versao();
+        if (anterior != null && (ofertaVersion.equals(anterior) || !ofertaVersion.equals(ofertas.ativa().id())))
+            throw new IllegalArgumentException("Não há uma nova oferta ativa compatível com este pedido.");
         String criteriosVersion = body.path("criteriosVersion").asText(CRITERIOS_PADRAO);
         if (criteriosVersion.isBlank()) {
             criteriosVersion = CRITERIOS_PADRAO;
@@ -301,7 +343,117 @@ public class ServicoDemonstracaoWeb {
         ObjectNode resposta = MAPPER.createObjectNode();
         resposta.set("analise", mapearAnalise(atualizado));
         resposta.set("msg01", MAPPER.valueToTree(msg01));
+        resposta.put("ofertaHistorica", !ofertaVersion.equals(ofertas.ativa().id()));
+        resposta.set("explicacaoOferta", decisaoOferta.explicacao());
         return resposta;
+    }
+
+    ObjectNode analisarZip(byte[] bytes) throws IOException {
+        return ofertas.analisarZip(bytes);
+    }
+
+    ObjectNode painelGtfs(String comparar) {
+        var painel = ofertas.painel(comparar);
+        monitor.descrever(painel);
+        ObjectNode alertas = AlertasQualidadeDados.avaliar(
+                ofertas.ativa(),
+                ofertas.ofertaAnterior(),
+                painel.path("gtfs"),
+                painel.path("realtime"),
+                repositorio.listarAnalises(),
+                painel.path("historico"),
+                clock
+        );
+        painel.set("alertasQualidade", alertas.path("alertas"));
+        painel.set("resumoAlertas", alertas.path("resumo"));
+        return painel;
+    }
+
+    /** GET /api/analises/{analysisId}/mapa?alternativa={altId} */
+    public Optional<ObjectNode> obterMapaAnalise(String analysisId, String alternativaId) {
+        Optional<ResultadoAnalisePersistido> resOpt = repositorio.obterResultado(analysisId);
+        if (resOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        ResultadoAnalisePersistido res = resOpt.get();
+        AtualizadorOferta.Oferta oferta = null;
+        Path pastaOferta = null;
+        try {
+            oferta = ofertas.obter(res.ofertaVersion());
+            pastaOferta = ofertas.pastaDaVersao(res.ofertaVersion());
+        } catch (RuntimeException ignored) {
+            // Oferta histórica sem ficheiros em disco — usa fallback sem coordenadas.
+        }
+        return Optional.of(GeometriaPercursoGtfs.construir(
+                res, alternativaId, oferta, pastaOferta, repositorioGeografia));
+    }
+
+    private ResultadoAnalisePersistido resultadoOriginal(String id) {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("Indique uma análise concluída.");
+        return repositorio.obterResultado(id)
+                .orElseThrow(() -> new IllegalArgumentException("Resultado ainda indisponível."));
+    }
+
+    ObjectNode reavaliarOferta(String id) throws Exception {
+        var original = resultadoOriginal(id);
+        var pedido = (ObjectNode) original.pedido().deepCopy();
+        pedido.put("criteriosVersion", original.criteriosVersion());
+        var nova = submeter(pedido, original.ofertaVersion());
+        nova.put("originalId", id);
+        return nova;
+    }
+
+    ObjectNode atualidadeAnalise(String id) {
+        var original = resultadoOriginal(id);
+        var pedido = original.pedido();
+        var data = parseData(pedido.path("dataAnalise").asText());
+        var n = MAPPER.createObjectNode();
+        n.put("novaOferta", ofertas.maisRecente(original.ofertaVersion(), data,
+                pedido.path("origemId").asText(), pedido.path("destinoId").asText()));
+        n.put("ativa", ofertas.ativa().id());
+        n.put("versao", original.ofertaVersion());
+        n.put("alternativas", original.alternativas().size());
+        int viaveis = 0;
+        for (var alt : original.alternativas()) {
+            boolean viavel = true;
+            for (var tr : alt.path("transbordos"))
+                if (!"VIAVEL".equals(tr.path("classificacao").asText())) viavel = false;
+            if (viavel) viaveis++;
+        }
+        n.put("viaveis", viaveis);
+        var previsoes = n.putArray("previsoes");
+        var captura = monitor.descrever(n);
+        if (captura == null) return n;
+        if (!data.equals(captura.instanteCapturaLocal().toLocalDate()) ||
+                !original.ofertaVersion().equals(ofertas.ativa().id())) {
+            n.put("aviso", "A captura não corresponde à data ou à oferta da análise.");
+            return n;
+        }
+        var dados = ofertas.obter(original.ofertaVersion()).dados();
+        var filtrada = new CapturaRealtime(captura.versaoGtfsRealtime(), captura.instanteCaptura(),
+                captura.origemCaptura(), captura.atualizacoes().stream()
+                        .filter(v -> v.dataServico() == null || data.equals(v.dataServico())).toList());
+        for (var alt : original.alternativas()) {
+            for (var tr : alt.path("transbordos")) {
+                var entrada = avaliadorRealtimeB3.extrairPrevisaoTransbordo(tr, data.toString(),
+                        original.ofertaVersion(), original.criteriosVersion(), dados, filtrada);
+                var avaliacao = classificadorRealtimeB4.classificar(avaliadorRealtimeB3.avaliar(entrada));
+                boolean cancelada = java.util.stream.Stream.of("tripChegadaId", "tripPartidaId")
+                        .map(campo -> filtrada.atualizacoesPorViagem(tr.path(campo).asText()))
+                        .anyMatch(lista -> lista.size() == 1 && "CANCELED".equals(lista.getFirst().scheduleRelationship()));
+                if (cancelada || avaliacao.hasNonNull("classificacaoPrevista")) {
+                    var linha = previsoes.addObject();
+                    linha.put("alternativa", alt.path("alternativaId").asText());
+                    linha.put("transbordo", tr.path("transbordoId").asText());
+                    linha.put("planeado", tr.path("classificacao").asText());
+                    linha.put("previsto", cancelada ? "VIAGEM CANCELADA" : avaliacao.path("classificacaoPrevista").asText());
+                    linha.set("tempoPrevistoSeg", avaliacao.path("tempoPrevistoSeg"));
+                    linha.put("motivo", cancelada ? "Viagem cancelada" : avaliacao.path("justificacaoComparativa").asText());
+                }
+            }
+        }
+        if (previsoes.isEmpty()) n.put("aviso", "Sem previsões compatíveis para estes transbordos.");
+        return n;
     }
 
     /** GET /api/analises */
@@ -691,8 +843,18 @@ public class ServicoDemonstracaoWeb {
 
     // ---- Mapeadores JSON enriquecidos com nomes legíveis (RNF05) ----
 
+    CatalogoParagensGtfs catalogoHistorico(String versao, ObjectNode destino) {
+        try {
+            return ofertas.obter(versao).catalogo();
+        } catch (RuntimeException e) {
+            destino.put("avisoCatalogo", "Catálogo original indisponível. São apresentados os identificadores.");
+            return CatalogoParagensGtfs.vazio();
+        }
+    }
+
     private ObjectNode mapearAnalise(RegistoAnalise a) {
         ObjectNode n = MAPPER.createObjectNode();
+        var catalogo = catalogoHistorico(a.ofertaVersion(), n);
         n.put("analysisId", a.analysisId());
         n.put("estado", a.estado().valor());
         n.put("estadoCodigo", a.estado().name());
@@ -722,6 +884,7 @@ public class ServicoDemonstracaoWeb {
 
     private ObjectNode mapearResultadoEnriquecido(ResultadoAnalisePersistido r) {
         ObjectNode n = MAPPER.createObjectNode();
+        var catalogo = catalogoHistorico(r.ofertaVersion(), n);
         n.put("analysisId", r.analysisId());
         n.put("messageId", r.messageId());
         n.put("causationId", r.causationId());
@@ -743,6 +906,20 @@ public class ServicoDemonstracaoWeb {
         colocarSeNaoNulo(pedido, "origemNome", catalogo.nomeParagem(pedido.path("origemId").asText("")));
         colocarSeNaoNulo(pedido, "destinoNome", catalogo.nomeParagem(pedido.path("destinoId").asText("")));
         n.set("pedido", pedido);
+
+        LocalDate dataPedido = null;
+        String dataTxt = pedido.path("dataAnalise").asText("");
+        if (!dataTxt.isBlank()) {
+            try { dataPedido = LocalDate.parse(dataTxt); }
+            catch (Exception ignored) { }
+        }
+        n.set("explicacaoOferta", ofertas.explicarOferta(
+                r.ofertaVersion(),
+                dataPedido,
+                pedido.path("origemId").asText(""),
+                pedido.path("destinoId").asText(""),
+                monitor.capturaValida()
+        ));
 
         ArrayNode alts = n.putArray("alternativas");
         if (r.alternativas() != null && r.alternativas().isArray()) {

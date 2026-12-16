@@ -24,6 +24,23 @@ async function pedidoJson(url, options = {}) {
 }
 
 export const api = {
+  compararZip(ficheiro) {
+    return pedidoJson('/api/gtfs/comparar', {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: ficheiro
+    });
+  },
+  gestaoGtfs(comparar = '') {
+    return pedidoJson('/api/gtfs?comparar=' + encodeURIComponent(comparar));
+  },
+  atualidadeAnalise(id) {
+    return pedidoJson('/api/gtfs/avaliacao?id=' + encodeURIComponent(id));
+  },
+  reavaliarOferta(id) {
+    return pedidoJson('/api/gtfs/reavaliar', { method: 'POST', body: JSON.stringify({ id }) });
+  },
+  verificarGtfs() {
+    return pedidoJson('/api/gtfs/verificar', { method: 'POST' });
+  },
   obterEstado() {
     return pedidoJson('/api/estado');
   },
@@ -38,6 +55,10 @@ export const api = {
   },
   obterDetalheAnalise(analysisId) {
     return pedidoJson(`/api/analises/${encodeURIComponent(analysisId)}`);
+  },
+  obterMapaAnalise(analysisId, alternativaId = '') {
+    const params = alternativaId ? `?alternativa=${encodeURIComponent(alternativaId)}` : '';
+    return pedidoJson(`/api/analises/${encodeURIComponent(analysisId)}/mapa${params}`);
   },
   submeterAnalise(payload) {
     return pedidoJson('/api/analises', {

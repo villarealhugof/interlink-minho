@@ -102,7 +102,9 @@ public final class Pipeline {
                         );
 
                 SeletorServicosB1 seletor =
-                        new SeletorServicosB1(oferta);
+                        new SeletorServicosB1(Clock.systemUTC(), () -> java.util.UUID.randomUUID().toString(),
+                                new pt.interlink.suporte.VersoesOferta(oferta,
+                                        pt.interlink.suporte.VersoesOferta.raiz(dados))::obter);
 
                 yield RotaSelecaoB1.criarParaKafka(
                         brokers,
@@ -114,7 +116,8 @@ public final class Pipeline {
             case "b2" -> {
 
                 PesquisadorAlternativasB2 pesquisador =
-                        new PesquisadorAlternativasB2();
+                        new PesquisadorAlternativasB2(Clock.systemUTC(), () -> java.util.UUID.randomUUID().toString(),
+                                RepositorioGeografiaPedonal.carregarDeFicheiro(dados.resolve("geografia_pedonal.json")));
 
                 yield RotaPesquisaB2.criarParaKafka(
                         brokers,
@@ -280,6 +283,7 @@ public final class Pipeline {
                 Clock.systemUTC()
         );
 
+        servicoWeb.iniciarAtualizacao();
         ServidorWebInterlink servidor = new ServidorWebInterlink(
                 new InetSocketAddress("0.0.0.0", porta),
                 servicoWeb,

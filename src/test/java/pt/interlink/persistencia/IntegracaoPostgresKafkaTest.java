@@ -48,16 +48,15 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Testes de integração reais contra PostgreSQL 17 ({@code localhost:5432}) e
- * Apache Kafka 3.9.1 ({@code localhost:9092}) definidos em {@code compose.yaml}.
+ * Testes de integração reais contra a infraestrutura Docker isolada de testes
+ * ({@code compose.test.yaml}: PostgreSQL 17 em {@code interlink_test} e Apache Kafka 3.9.1).
  *
- * <p>Usa {@link Assumptions} para ignorar graciosamente quando os contentores Docker
- * não estiverem ativos (ex.: durante o {@code mvn verify} dentro do {@code Dockerfile}),
- * executando integralmente sempre que o ambiente Docker estiver a correr.</p>
+ * <p>Protegido por {@link ProtecaoBaseDados#exigirBaseDeTestes(String)} para nunca
+ * limpar ou alterar a base principal de demonstração ({@code compose.yaml}).</p>
  */
 class IntegracaoPostgresKafkaTest {
 
-    private static final String BROKER = "localhost:9092";
+    private static final String BROKER = ProtecaoBaseDados.brokerTestes();
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static boolean postgresDisponivel;
@@ -67,15 +66,19 @@ class IntegracaoPostgresKafkaTest {
 
     @BeforeAll
     static void verificarServicosDocker() {
-        configPostgres = ConfiguracaoPostgres.deAmbiente();
+        configPostgres = ProtecaoBaseDados.configuracaoTestes();
+        ProtecaoBaseDados.exigirBaseDeTestes(configPostgres.jdbcUrl());
         try (Connection conn = configPostgres.abrirLigacao()) {
             postgresDisponivel = conn.isValid(2);
         } catch (Exception e) {
             postgresDisponivel = false;
         }
 
+        String[] hostPorta = BROKER.split(":", 2);
+        String host = hostPorta[0];
+        int porta = hostPorta.length > 1 ? Integer.parseInt(hostPorta[1]) : 9094;
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress("127.0.0.1", 9092), 1500);
+            socket.connect(new InetSocketAddress(host, porta), 1500);
             kafkaDisponivel = true;
         } catch (Exception e) {
             kafkaDisponivel = false;
@@ -89,7 +92,8 @@ class IntegracaoPostgresKafkaTest {
 
     @BeforeEach
     void limparAntesDeCadaTeste() {
-        Assumptions.assumeTrue(postgresDisponivel, "PostgreSQL não acessível em localhost:5432; teste ignorado.");
+        Assumptions.assumeTrue(postgresDisponivel,
+                "PostgreSQL de testes não acessível (" + configPostgres.jdbcUrl() + "); teste ignorado.");
         repoPostgres.limparTabelas();
     }
 

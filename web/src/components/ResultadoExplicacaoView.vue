@@ -1,6 +1,8 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
-import { ChevronDown, TriangleAlert } from 'lucide-vue-next';
+import AtualidadeAnalise from './AtualidadeAnalise.vue';
+import MapaPercursoView from './MapaPercursoView.vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ChevronDown, TriangleAlert, Download, MapPin } from 'lucide-vue-next';
 import {
   api,
   segundosDeHoraGtfs,
@@ -11,11 +13,13 @@ import {
   varianteClassificacao,
   rotuloClassificacao
 } from '../api.js';
+import { exportarAnaliseCsv, exportarAnalisePdf } from '../exportacao.js';
 import StatusBadge from './ui/StatusBadge.vue';
 import TechnicalDetails from './ui/TechnicalDetails.vue';
 
 const props = defineProps({
-  selectedAnalysisId: { type: String, default: '' }
+  selectedAnalysisId: { type: String, default: '' },
+  estadoSistema: { type: Object, default: null }
 });
 
 const emit = defineEmits(['selecionar-analise', 'ir-nova-analise']);
@@ -28,25 +32,66 @@ const detalhe = ref(null);
 const carregando = ref(false);
 const erro = ref('');
 const alternativosAbertos = ref(new Set());
+const alternativaMapaId = ref('');
+const filtroAlternativas = ref('TODAS'); // 'TODAS' | 'VIAVEIS' | 'PEDONAL' | 'INVIAVEIS'
 const limiteAlternativasVisiveis = ref(LIMITE_PAGINA_ALTERNATIVAS);
 
 const todasAlternativas = computed(() => detalhe.value?.resultado?.alternativas || []);
+
+function temMarchaPe(alt) {
+  return (alt?.transbordos || []).some(
+    t => t.paragemChegadaId && t.paragemPartidaId && t.paragemChegadaId !== t.paragemPartidaId
+  );
+}
+
+function ehAlternativaInviavel(alt) {
+  return (alt?.transbordos || []).some(t => t.classificacao === 'INVIAVEL');
+}
+
+function ehAlternativaViavel(alt) {
+  const trs = alt?.transbordos || [];
+  return trs.length === 0 || trs.every(t => t.classificacao === 'VIAVEL');
+}
+
+const contadoresFiltro = computed(() => {
+  const lista = todasAlternativas.value;
+  return {
+    TODAS: lista.length,
+    VIAVEIS: lista.filter(ehAlternativaViavel).length,
+    PEDONAL: lista.filter(temMarchaPe).length,
+    INVIAVEIS: lista.filter(ehAlternativaInviavel).length
+  };
+});
+
+const alternativasFiltradas = computed(() => {
+  const lista = todasAlternativas.value;
+  if (filtroAlternativas.value === 'VIAVEIS') return lista.filter(ehAlternativaViavel);
+  if (filtroAlternativas.value === 'PEDONAL') return lista.filter(temMarchaPe);
+  if (filtroAlternativas.value === 'INVIAVEIS') return lista.filter(ehAlternativaInviavel);
+  return lista;
+});
+
 const alternativasVisiveis = computed(() =>
-  todasAlternativas.value.slice(0, limiteAlternativasVisiveis.value)
+  alternativasFiltradas.value.slice(0, limiteAlternativasVisiveis.value)
 );
 const alternativasRestantes = computed(() =>
-  Math.max(0, todasAlternativas.value.length - alternativasVisiveis.value.length)
+  Math.max(0, alternativasFiltradas.value.length - alternativasVisiveis.value.length)
 );
+
+function selecionarFiltro(chave) {
+  filtroAlternativas.value = chave;
+  limiteAlternativasVisiveis.value = LIMITE_PAGINA_ALTERNATIVAS;
+}
 
 function mostrarMaisAlternativas() {
   limiteAlternativasVisiveis.value = Math.min(
-    todasAlternativas.value.length,
+    alternativasFiltradas.value.length,
     limiteAlternativasVisiveis.value + LIMITE_PAGINA_ALTERNATIVAS
   );
 }
 
 function mostrarTodasAlternativas() {
-  limiteAlternativasVisiveis.value = todasAlternativas.value.length;
+  limiteAlternativasVisiveis.value = alternativasFiltradas.value.length;
 }
 
 function duracaoAlternativaSeg(alt) {
@@ -221,15 +266,32 @@ function selecionarAberturaInicial(alternativas) {
   const conjunto = new Set();
   if (!alternativas || alternativas.length === 0) {
     alternativosAbertos.value = conjunto;
+    alternativaMapaId.value = '';
     return;
   }
   const primeiraComTransbordo = alternativas.find(a => (a.transbordos || []).length > 0);
   if (primeiraComTransbordo) {
     conjunto.add(primeiraComTransbordo.alternativaId);
+    alternativaMapaId.value = primeiraComTransbordo.alternativaId;
   } else {
     conjunto.add(alternativas[0].alternativaId);
+    alternativaMapaId.value = alternativas[0].alternativaId;
   }
   alternativosAbertos.value = conjunto;
+}
+
+function selecionarAlternativaNoMapa(altId) {
+  alternativaMapaId.value = altId;
+  const el = document.getElementById('titulo-mapa-percurso');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function exportarCsv() {
+  exportarAnaliseCsv(detalhe.value, props.estadoSistema);
+}
+
+function exportarPdf() {
+  exportarAnalisePdf(detalhe.value, props.estadoSistema);
 }
 
 function alternarAlternativa(altId) {
@@ -249,6 +311,7 @@ async function carregarDetalhe(analysisId) {
   try {
     const resp = await api.obterDetalheAnalise(analysisId);
     detalhe.value = resp;
+    filtroAlternativas.value = 'TODAS';
     limiteAlternativasVisiveis.value = LIMITE_PAGINA_ALTERNATIVAS;
     selecionarAberturaInicial(resp.resultado?.alternativas || []);
   } catch (e) {
@@ -303,6 +366,11 @@ watch(
   }
 );
 
+async function abrirReavaliacao(id) {
+  emit('selecionar-analise', id);
+  await nextTick();
+  await carregarListaEDetalhe();
+}
 onMounted(carregarListaEDetalhe);
 </script>
 
@@ -331,12 +399,52 @@ onMounted(carregarListaEDetalhe);
 
         <div class="inline-wrap">
           <StatusBadge v-if="detalhe?.resultado" variant="primary" label="Oferta planeada" icon="dot" />
+          <button v-if="detalhe?.resultado" type="button" class="btn btn-secondary btn-sm" @click="exportarCsv">
+            <Download :size="15" :stroke-width="1.8" aria-hidden="true" />
+            <span>CSV</span>
+          </button>
+          <button v-if="detalhe?.resultado" type="button" class="btn btn-secondary btn-sm" @click="exportarPdf">
+            <Download :size="15" :stroke-width="1.8" aria-hidden="true" />
+            <span>PDF</span>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" @click="emit('ir-nova-analise')">
             Nova análise
           </button>
         </div>
       </div>
 
+      <div v-if="detalhe?.resultado?.explicacaoOferta" class="oferta-explicacao" role="region" aria-label="Explicação da seleção da oferta GTFS">
+        <div class="oferta-explicacao-head">
+          <strong>Seleção da oferta GTFS · {{ detalhe.resultado.explicacaoOferta.proveniencia }}</strong>
+          <span class="oferta-chip" :class="{ historica: detalhe.resultado.explicacaoOferta.ofertaHistorica }">
+            {{ detalhe.resultado.explicacaoOferta.ativa ? 'Oferta ativa' : 'Oferta anterior' }}
+          </span>
+          <span v-if="detalhe.resultado.explicacaoOferta.integridadeFicheiros === 'COMPLETA_10_FICHEIROS'" class="oferta-chip ok">
+            10 ficheiros validados
+          </span>
+          <span v-if="detalhe.resultado.explicacaoOferta.compatibilidadeRealtime === 'COMPATIVEL'" class="oferta-chip ok">
+            Compatível com Realtime
+          </span>
+        </div>
+        <p class="oferta-resumo">{{ detalhe.resultado.explicacaoOferta.resumo }}</p>
+        <details class="oferta-detalhes">
+          <summary>Ver critérios avaliados e ofertas descartadas</summary>
+          <ul>
+            <li v-for="(c, i) in detalhe.resultado.explicacaoOferta.criteriosAvaliados || []" :key="i">{{ c }}</li>
+          </ul>
+          <div v-if="detalhe.resultado.explicacaoOferta.alternativasDescartadas?.length" class="oferta-descartadas">
+            <strong>Outras ofertas avaliadas:</strong>
+            <ul>
+              <li v-for="(d, i) in detalhe.resultado.explicacaoOferta.alternativasDescartadas" :key="i">
+                <span class="mono">{{ d.versao.slice(0, 17) }}</span> ({{ d.proveniencia }} · {{ d.inicio }} a {{ d.fim }}) — {{ d.motivo }}
+              </li>
+            </ul>
+          </div>
+        </details>
+      </div>
+
+      <AtualidadeAnalise v-if="detalhe?.resultado" :key="detalhe.analise.analysisId"
+        :id="detalhe.analise.analysisId" @abrir="abrirReavaliacao" />
       <TechnicalDetails
         v-if="detalhe?.resultado"
         label="Origem e versões da decisão"
@@ -351,6 +459,7 @@ onMounted(carregarListaEDetalhe);
             <div>
               <dt>Versão da oferta</dt>
               <dd class="mono">{{ detalhe.resultado.ofertaVersion }}</dd>
+              <dd v-if="detalhe.resultado.avisoCatalogo">{{ detalhe.resultado.avisoCatalogo }}</dd>
             </div>
             <div>
               <dt>Versão dos critérios</dt>
@@ -401,6 +510,14 @@ onMounted(carregarListaEDetalhe);
 
     <!-- Alternativas em destaque primeiro -->
     <template v-else>
+      <MapaPercursoView
+        v-if="todasAlternativas.length > 0 && alternativaMapaId"
+        :analysis-id="detalhe.resultado.analysisId"
+        :alternativa-id="alternativaMapaId"
+        :alternativas="todasAlternativas"
+        @selecionar-alternativa="id => (alternativaMapaId = id)"
+      />
+
       <section class="stack-md" aria-labelledby="titulo-alternativas">
         <div class="panel-header mb-0">
           <div>
@@ -412,8 +529,42 @@ onMounted(carregarListaEDetalhe);
             <p class="section-sub tnum">
               {{ formatarDataPt(detalhe.resultado.pedido?.dataAnalise) }},
               {{ formatarJanelaHoraria(detalhe.resultado.pedido?.horaInicio, detalhe.resultado.pedido?.horaFim) }} ·
-              {{ todasAlternativas.length }} alternativa(s)<template v-if="alternativasRestantes > 0"> (a mostrar {{ alternativasVisiveis.length }})</template>
+              {{ alternativasFiltradas.length }} alternativa(s)<template v-if="filtroAlternativas !== 'TODAS'"> de {{ todasAlternativas.length }}</template><template v-if="alternativasRestantes > 0"> (a mostrar {{ alternativasVisiveis.length }})</template>
             </p>
+          </div>
+          <div v-if="todasAlternativas.length > 0" class="alt-filter-bar" role="group" aria-label="Filtrar alternativas">
+            <button
+              type="button"
+              class="filter-chip"
+              :class="{ active: filtroAlternativas === 'TODAS' }"
+              @click="selecionarFiltro('TODAS')"
+            >
+              Todas ({{ contadoresFiltro.TODAS }})
+            </button>
+            <button
+              type="button"
+              class="filter-chip"
+              :class="{ active: filtroAlternativas === 'VIAVEIS' }"
+              @click="selecionarFiltro('VIAVEIS')"
+            >
+              Viáveis ({{ contadoresFiltro.VIAVEIS }})
+            </button>
+            <button
+              type="button"
+              class="filter-chip"
+              :class="{ active: filtroAlternativas === 'PEDONAL' }"
+              @click="selecionarFiltro('PEDONAL')"
+            >
+              Com marcha a pé ({{ contadoresFiltro.PEDONAL }})
+            </button>
+            <button
+              type="button"
+              class="filter-chip"
+              :class="{ active: filtroAlternativas === 'INVIAVEIS' }"
+              @click="selecionarFiltro('INVIAVEIS')"
+            >
+              Inviáveis ({{ contadoresFiltro.INVIAVEIS }})
+            </button>
           </div>
         </div>
 
@@ -425,6 +576,19 @@ onMounted(carregarListaEDetalhe);
           <p class="empty-state-text">
             A análise concluiu sem encontrar viagens planeadas compatíveis na janela horária selecionada.
           </p>
+        </div>
+
+        <div
+          v-else-if="alternativasFiltradas.length === 0"
+          class="panel empty-state"
+        >
+          <div class="empty-state-title">Nenhuma alternativa corresponde ao filtro</div>
+          <p class="empty-state-text">
+            Altere o filtro acima para voltar a ver todas as {{ todasAlternativas.length }} alternativas da análise.
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" @click="selecionarFiltro('TODAS')">
+            Mostrar todas
+          </button>
         </div>
 
         <div v-else class="alt-list">
@@ -504,6 +668,17 @@ onMounted(carregarListaEDetalhe);
               :id="`detalhe-${alt.alternativaId}`"
               class="alt-detail"
             >
+              <div class="alt-map-action">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  :disabled="alternativaMapaId === alt.alternativaId"
+                  @click="selecionarAlternativaNoMapa(alt.alternativaId)"
+                >
+                  <MapPin :size="15" :stroke-width="1.8" aria-hidden="true" />
+                  <span>{{ alternativaMapaId === alt.alternativaId ? 'Apresentada no mapa' : 'Ver no mapa' }}</span>
+                </button>
+              </div>
               <div class="route-timeline">
                 <template v-for="(seg, idx) in alt.segmentos" :key="`${alt.alternativaId}-seg-${idx}`">
                   <!-- Nó de partida do segmento -->
@@ -701,7 +876,7 @@ onMounted(carregarListaEDetalhe);
         <div v-if="alternativasRestantes > 0" class="alt-pagination-bar">
           <span class="section-sub mt-0 tnum">
             A apresentar <strong>{{ alternativasVisiveis.length }}</strong> de
-            <strong>{{ todasAlternativas.length }}</strong> alternativas.
+            <strong>{{ alternativasFiltradas.length }}</strong> alternativas.
           </span>
           <div class="inline-wrap">
             <button
@@ -734,3 +909,85 @@ onMounted(carregarListaEDetalhe);
     </template>
   </div>
 </template>
+
+<style scoped>
+.oferta-explicacao {
+  margin-top: 0.85rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--c-surface-subtle);
+  border: 1px solid var(--c-border);
+  font-size: 0.875rem;
+}
+.oferta-explicacao-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+.oferta-chip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--c-primary-tint);
+  color: var(--c-primary-text);
+}
+.oferta-chip.ok {
+  background: var(--c-viable-tint);
+  color: var(--c-viable);
+}
+.oferta-chip.historica {
+  background: var(--c-warning-tint);
+  color: var(--c-warning-text);
+}
+.oferta-resumo {
+  margin: 0.45rem 0 0.35rem;
+}
+.oferta-detalhes {
+  font-size: 0.83rem;
+  color: var(--c-text-muted);
+}
+.oferta-detalhes summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--c-primary-text);
+}
+.oferta-detalhes ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+.oferta-descartadas {
+  margin-top: 0.5rem;
+}
+.alt-map-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+.alt-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.filter-chip {
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.filter-chip:hover {
+  border-color: var(--c-primary);
+  color: var(--c-primary-text);
+}
+.filter-chip.active {
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+  color: #fff;
+}
+</style>

@@ -50,7 +50,7 @@ class IntegracaoKafkaB2Test {
             new ObjectMapper();
 
     private static final String BROKERS =
-            "localhost:9092";
+            pt.interlink.persistencia.ProtecaoBaseDados.brokerTestes();
 
     @Test
     void deveIntegrarB1B2B3ComKafkaReal() throws Exception {

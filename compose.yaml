@@ -1,13 +1,14 @@
 x-worker: &worker
   image: interlink-pipeline:local
   build: .
-  environment:
+  environment: &ambiente
     BROKERS: kafka:29092
     POSTGRES_URL: jdbc:postgresql://postgres:5432/interlink
     POSTGRES_USER: interlink
     POSTGRES_PASSWORD: interlink_dev
     DADOS_DIR: /app/dados
     OFERTA_VERSION: TUB-2026-v1
+    GTFS_DIR: /app/versoes
   depends_on:
     topicos:
       condition: service_completed_successfully
@@ -115,6 +116,8 @@ services:
 
   b1:
     <<: *worker
+    volumes:
+      - ofertas:/app/versoes:ro
     command: ["b1"]
 
   b2:
@@ -143,10 +146,21 @@ services:
 
   web:
     <<: *worker
+    environment:
+      <<: *ambiente
+      GTFS_URL: ${GTFS_URL-map:operador-de-sptp-de-braga}
+      GTFS_TUB_URL: ${GTFS_TUB_URL-https://tub.pt/developer/gtfs/feed/tub.zip}
+      GTFS_RT_URL: ${GTFS_RT_URL-map:operador-de-sptp-de-braga}
+      GTFS_RT_INTERVALO_SEG: ${GTFS_RT_INTERVALO_SEG:-300}
+      GTFS_RT_MAX_IDADE_SEG: ${GTFS_RT_MAX_IDADE_SEG:-90}
+      GTFS_INTERVALO_SEG: ${GTFS_INTERVALO_SEG:-21600}
+    volumes:
+      - ofertas:/app/versoes
     ports:
       - "127.0.0.1:8080:8080"
     command: ["web"]
 
 volumes:
+  ofertas:
   kafka-data:
   postgres-data:
